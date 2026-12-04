@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\UserStatus;
 use App\Models\User;
+use App\Support\PrivilegeGuard;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -17,7 +18,7 @@ class RoleAndPermissionSeeder extends Seeder
 {
     private const GUARD = 'web';
 
-    private const SUPERADMIN_ROLE = 'SuperAdmin';
+    private const SUPERADMIN_ROLE = PrivilegeGuard::SUPERADMIN_ROLE;
 
     private const ADMIN_ROLE = 'Administrador';
 
@@ -60,6 +61,7 @@ class RoleAndPermissionSeeder extends Seeder
 
             $this->syncAdminRole($newPermissions);
             $this->ensureSuperAdmin($superAdminRole);
+            $this->warnOrphanPermissions();
         });
 
         $registrar->forgetCachedPermissions();
@@ -138,9 +140,9 @@ class RoleAndPermissionSeeder extends Seeder
             );
         }
 
-        if (mb_strlen($username) > 10 || ! ctype_alnum($username)) {
+        if (mb_strlen($username) > 10 || preg_match('/^[a-z0-9]+$/', $username) !== 1) {
             throw new RuntimeException(
-                'SUPERADMIN_USERNAME debe ser alfanumérico y de máximo 10 caracteres.'
+                'SUPERADMIN_USERNAME debe ser alfanumérico ASCII en minúsculas y de máximo 10 caracteres.'
             );
         }
 
@@ -179,6 +181,24 @@ class RoleAndPermissionSeeder extends Seeder
             throw new RuntimeException(
                 'Seguridad: no puedes crear el SuperAdmin fuera de local/testing con SUPERADMIN_PASSWORD igual a "password" '
                 .'o menor a '.self::MIN_PASSWORD_LENGTH.' caracteres.'
+            );
+        }
+    }
+
+    /**
+     * Emite una advertencia informativa si existen permisos en BD que ya no figuran en PERMISSIONS.
+     */
+    private function warnOrphanPermissions(): void
+    {
+        $orphans = Permission::where('guard_name', self::GUARD)
+            ->whereNotIn('name', self::PERMISSIONS)
+            ->orderBy('name')
+            ->pluck('name');
+
+        if ($orphans->isNotEmpty()) {
+            $this->command?->warn(
+                'Permisos en base de datos ausentes de RoleAndPermissionSeeder::PERMISSIONS: '
+                .$orphans->implode(', ')
             );
         }
     }

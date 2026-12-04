@@ -18,13 +18,14 @@
 
     <div class="py-12"
          x-data="{
+             authUserId: @js(auth()->id()),
              editUser: {
-                 id: '{{ old('user_id') }}',
-                 name: '{{ old('name') }}',
-                 username: '{{ old('username') }}',
-                 email: '{{ old('email') }}',
-                 status: '{{ old('status', 'activo') }}',
-                 role: '{{ old('role') }}'
+                 id: @js(old('_modal') === 'edit-user' ? (string) old('user_id', '') : ''),
+                 name: @js(old('_modal') === 'edit-user' ? (string) old('name', '') : ''),
+                 username: @js(old('_modal') === 'edit-user' ? (string) old('username', '') : ''),
+                 email: @js(old('_modal') === 'edit-user' ? (string) old('email', '') : ''),
+                 status: @js(old('_modal') === 'edit-user' ? (string) old('status', 'activo') : 'activo'),
+                 role: @js(old('_modal') === 'edit-user' ? (string) old('role', '') : '')
              },
              openEdit(user) {
                  this.editUser = {
@@ -36,6 +37,17 @@
                      role: user.role
                  };
                  $dispatch('open-modal', 'edit-user');
+             },
+             deleteUser: {
+                 id: '',
+                 name: ''
+             },
+             openDelete(user) {
+                 this.deleteUser = {
+                     id: user.id,
+                     name: user.name
+                 };
+                 $dispatch('open-modal', 'delete-user');
              }
          }">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
@@ -114,35 +126,35 @@
                                         </span>
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
-                                    @can('users.edit')
-                                        <button type="button"
-                                                x-on:click="openEdit({
-                                                        id: {{ $user->id }},
-                                                        name: @js($user->name),
-                                                        username: @js($user->username),
-                                                        email: @js($user->email),
-                                                        status: @js($user->status->value),
-                                                        role: @js($user->getRoleNames()->first() ?? '')
-                                                    })"
-                                                class="text-gray-700 hover:text-black underline">
-                                            Editar
-                                        </button>
-                                    @endcan
+                                    @if (\App\Support\PrivilegeGuard::canManageUser(auth()->user(), $user))
+                                        @can('users.edit')
+                                            <button type="button"
+                                                    x-on:click="openEdit({
+                                                            id: {{ $user->id }},
+                                                            name: @js($user->name),
+                                                            username: @js($user->username),
+                                                            email: @js($user->email),
+                                                            status: @js($user->status->value),
+                                                            role: @js($user->getRoleNames()->first() ?? '')
+                                                        })"
+                                                    class="text-gray-700 hover:text-black underline">
+                                                Editar
+                                            </button>
+                                        @endcan
 
-                                    @can('users.delete')
-                                        @if (auth()->id() !== $user->id)
-                                            <form method="POST"
-                                                  action="{{ route('users.destroy', $user) }}"
-                                                  class="inline"
-                                                  onsubmit="return confirm('¿Seguro que deseas eliminar a {{ $user->name }}?');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="text-red-600 hover:text-red-800 underline">
+                                        @can('users.delete')
+                                            @if (auth()->id() !== $user->id)
+                                                <button type="button"
+                                                        x-on:click="openDelete({
+                                                                id: {{ $user->id }},
+                                                                name: @js($user->name)
+                                                            })"
+                                                        class="text-red-600 hover:text-red-800 underline">
                                                     Eliminar
                                                 </button>
-                                            </form>
-                                        @endif
-                                    @endcan
+                                            @endif
+                                        @endcan
+                                    @endif
                                 </td>
                             </tr>
                         @empty
@@ -247,7 +259,7 @@
                         <!-- Contraseña -->
                         <div>
                             <x-input-label for="create_password" :value="__('Contraseña')" />
-                            <x-text-input id="create_password" name="password" type="password" class="mt-1 block w-full" required />
+                            <x-text-input id="create_password" name="password" type="password" autocomplete="new-password" class="mt-1 block w-full" required />
                             @if (old('_modal') === 'create-user')
                                 <x-input-error :messages="$errors->get('password')" class="mt-2" />
                             @endif
@@ -256,7 +268,7 @@
                         <!-- Confirmar Contraseña -->
                         <div>
                             <x-input-label for="create_password_confirmation" :value="__('Confirmar contraseña')" />
-                            <x-text-input id="create_password_confirmation" name="password_confirmation" type="password" class="mt-1 block w-full" required />
+                            <x-text-input id="create_password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" class="mt-1 block w-full" required />
                         </div>
                     </div>
 
@@ -323,12 +335,16 @@
                         <div>
                             <x-input-label for="edit_role" :value="__('Rol')" />
                             <select id="edit_role" name="role" x-model="editUser.role" required
-                                    class="mt-1 block w-full border-gray-300 focus:border-gray-900 focus:ring-gray-900 rounded-md shadow-sm">
+                                    :disabled="String(editUser.id) === String(authUserId)"
+                                    class="mt-1 block w-full border-gray-300 focus:border-gray-900 focus:ring-gray-900 rounded-md shadow-sm disabled:bg-gray-100 disabled:text-gray-500">
                                 <option value="">Selecciona un rol...</option>
                                 @foreach ($roles as $role)
                                     <option value="{{ $role->name }}">{{ $role->name }}</option>
                                 @endforeach
                             </select>
+                            <template x-if="String(editUser.id) === String(authUserId)">
+                                <input type="hidden" name="role" :value="editUser.role">
+                            </template>
                             @if (old('_modal') === 'edit-user')
                                 <x-input-error :messages="$errors->get('role')" class="mt-2" />
                             @endif
@@ -338,11 +354,15 @@
                         <div>
                             <x-input-label for="edit_status" :value="__('Estatus')" />
                             <select id="edit_status" name="status" x-model="editUser.status" required
-                                    class="mt-1 block w-full border-gray-300 focus:border-gray-900 focus:ring-gray-900 rounded-md shadow-sm">
+                                    :disabled="String(editUser.id) === String(authUserId)"
+                                    class="mt-1 block w-full border-gray-300 focus:border-gray-900 focus:ring-gray-900 rounded-md shadow-sm disabled:bg-gray-100 disabled:text-gray-500">
                                 @foreach ($statuses as $status)
                                     <option value="{{ $status->value }}">{{ $status->label() }}</option>
                                 @endforeach
                             </select>
+                            <template x-if="String(editUser.id) === String(authUserId)">
+                                <input type="hidden" name="status" :value="editUser.status">
+                            </template>
                             @if (old('_modal') === 'edit-user')
                                 <x-input-error :messages="$errors->get('status')" class="mt-2" />
                             @endif
@@ -351,7 +371,7 @@
                         <!-- Nueva Contraseña (opcional) -->
                         <div>
                             <x-input-label for="edit_password" :value="__('Nueva contraseña (opcional)')" />
-                            <x-text-input id="edit_password" name="password" type="password" class="mt-1 block w-full" />
+                            <x-text-input id="edit_password" name="password" type="password" autocomplete="new-password" class="mt-1 block w-full" />
                             @if (old('_modal') === 'edit-user')
                                 <x-input-error :messages="$errors->get('password')" class="mt-2" />
                             @endif
@@ -360,7 +380,7 @@
                         <!-- Confirmar Contraseña -->
                         <div>
                             <x-input-label for="edit_password_confirmation" :value="__('Confirmar contraseña')" />
-                            <x-text-input id="edit_password_confirmation" name="password_confirmation" type="password" class="mt-1 block w-full" />
+                            <x-text-input id="edit_password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" class="mt-1 block w-full" />
                         </div>
                     </div>
 
@@ -371,6 +391,36 @@
                         <x-primary-button>
                             {{ __('Actualizar usuario') }}
                         </x-primary-button>
+                    </div>
+                </form>
+            </x-modal>
+        @endcan
+
+        <!-- MODAL: ELIMINAR USUARIO -->
+        @can('users.delete')
+            <x-modal name="delete-user" maxWidth="lg" focusable>
+                <form method="POST" :action="`{{ url('/users') }}/${deleteUser.id}`" class="p-6">
+                    @csrf
+                    @method('DELETE')
+
+                    <h2 class="text-lg font-medium text-gray-900">
+                        {{ __('¿Seguro que deseas eliminar este usuario?') }}
+                    </h2>
+
+                    <p class="mt-1 text-sm text-gray-600">
+                        {{ __('Estás a punto de eliminar permanentemente a') }}
+                        <span class="font-semibold text-gray-900" x-text="deleteUser.name"></span>.
+                        {{ __('Si el usuario ya tiene actividad y solo deseas desactivar su acceso, cancela y cámbialo a estatus Baja.') }}
+                    </p>
+
+                    <div class="mt-6 flex justify-end gap-3">
+                        <x-secondary-button x-on:click="$dispatch('close')">
+                            {{ __('Cancelar') }}
+                        </x-secondary-button>
+
+                        <x-danger-button>
+                            {{ __('Eliminar usuario') }}
+                        </x-danger-button>
                     </div>
                 </form>
             </x-modal>

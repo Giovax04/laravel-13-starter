@@ -34,7 +34,7 @@ class RegisteredUserController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'username' => ['required', 'string', 'alpha_num', 'max:10', 'unique:'.User::class],
+            'username' => ['required', 'string', 'alpha_num:ascii', 'max:10', 'unique:'.User::class],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ], [

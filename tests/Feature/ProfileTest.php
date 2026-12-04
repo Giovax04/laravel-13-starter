@@ -4,13 +4,15 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_profile_page_is_displayed(): void
+    #[Test]
+    public function la_pagina_de_perfil_se_muestra(): void
     {
         $user = User::factory()->create();
 
@@ -21,7 +23,8 @@ class ProfileTest extends TestCase
         $response->assertOk();
     }
 
-    public function test_profile_information_can_be_updated(): void
+    #[Test]
+    public function la_informacion_de_perfil_puede_actualizarse_confirmando_contrasena_si_cambia_el_correo(): void
     {
         $user = User::factory()->create();
 
@@ -30,6 +33,7 @@ class ProfileTest extends TestCase
             ->patch('/profile', [
                 'name' => 'Test User',
                 'email' => 'test@example.com',
+                'current_password' => 'password',
             ]);
 
         $response
@@ -43,7 +47,25 @@ class ProfileTest extends TestCase
         $this->assertNull($user->email_verified_at);
     }
 
-    public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged(): void
+    #[Test]
+    public function cambiar_el_correo_en_perfil_exige_la_contrasena_actual(): void
+    {
+        $user = User::factory()->create(['email' => 'original@sistema.local']);
+
+        $this->actingAs($user)
+            ->from('/profile')
+            ->patch('/profile', [
+                'name' => 'Test User',
+                'email' => 'nuevo@sistema.local',
+            ])
+            ->assertSessionHasErrors('current_password')
+            ->assertRedirect('/profile');
+
+        $this->assertSame('original@sistema.local', $user->fresh()->email);
+    }
+
+    #[Test]
+    public function el_estado_de_verificacion_no_cambia_si_el_correo_permanece_igual(): void
     {
         $user = User::factory()->create();
 
@@ -61,7 +83,8 @@ class ProfileTest extends TestCase
         $this->assertNotNull($user->refresh()->email_verified_at);
     }
 
-    public function test_user_can_delete_their_account(): void
+    #[Test]
+    public function el_usuario_puede_eliminar_su_cuenta_cuando_esta_habilitado(): void
     {
         config(['auth.allow_account_deletion' => true]);
 
@@ -81,7 +104,8 @@ class ProfileTest extends TestCase
         $this->assertNull($user->fresh());
     }
 
-    public function test_correct_password_must_be_provided_to_delete_account(): void
+    #[Test]
+    public function debe_proporcionarse_la_contrasena_correcta_para_eliminar_la_cuenta(): void
     {
         config(['auth.allow_account_deletion' => true]);
 

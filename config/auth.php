@@ -133,7 +133,7 @@ return [
         'name' => env('SUPERADMIN_NAME', 'Administrador General'),
         'username' => strtolower(trim((string) env('SUPERADMIN_USERNAME', 'superadmin'))),
         'email' => strtolower(trim((string) env('SUPERADMIN_EMAIL', 'admin@sistema.local'))),
-        'password' => env('SUPERADMIN_PASSWORD', 'password'),
+        'password' => env('SUPERADMIN_PASSWORD'),
     ],
 
 ];

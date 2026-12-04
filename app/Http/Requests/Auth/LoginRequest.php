@@ -78,6 +78,7 @@ class LoginRequest extends FormRequest
 
         if (! $user || ! $passwordOk) {
             RateLimiter::hit($this->throttleKey());
+            RateLimiter::hit($this->ipThrottleKey());
 
             throw ValidationException::withMessages([
                 'login' => trans('auth.failed'),
@@ -85,8 +86,9 @@ class LoginRequest extends FormRequest
         }
 
         // Solo con credenciales válidas se informa si la cuenta está suspendida o dada de baja
-        if ($user->status !== UserStatus::Activo) {
+        if (! $user->isActive()) {
             RateLimiter::hit($this->throttleKey());
+            RateLimiter::hit($this->ipThrottleKey());
 
             $message = match ($user->status) {
                 UserStatus::Baja => trans('account.baja'),
@@ -99,6 +101,12 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        if (Hash::needsRehash($user->password)) {
+            $user->forceFill([
+                'password' => Hash::make($password),
+            ])->save();
+        }
+
         Auth::login($user, $this->boolean('remember'));
 
         RateLimiter::clear($this->throttleKey());
@@ -109,13 +117,19 @@ class LoginRequest extends FormRequest
      */
     public function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        $limitedByAccount = RateLimiter::tooManyAttempts($this->throttleKey(), 5);
+        $limitedByIp = RateLimiter::tooManyAttempts($this->ipThrottleKey(), 30);
+
+        if (! $limitedByAccount && ! $limitedByIp) {
             return;
         }
 
         event(new Lockout($this));
 
-        $seconds = RateLimiter::availableIn($this->throttleKey());
+        $seconds = max(
+            $limitedByAccount ? RateLimiter::availableIn($this->throttleKey()) : 0,
+            $limitedByIp ? RateLimiter::availableIn($this->ipThrottleKey()) : 0,
+        );
 
         throw ValidationException::withMessages([
             'login' => trans('auth.throttle', [
@@ -128,5 +142,10 @@ class LoginRequest extends FormRequest
     public function throttleKey(): string
     {
         return Str::transliterate(Str::lower((string) $this->string('login')).'|'.$this->ip());
+    }
+
+    public function ipThrottleKey(): string
+    {
+        return 'login-ip|'.$this->ip();
     }
 }

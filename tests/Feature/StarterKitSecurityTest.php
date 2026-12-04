@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Enums\UserStatus;
 use App\Models\User;
+use App\Support\PrivilegeGuard;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
@@ -205,6 +207,54 @@ class StarterKitSecurityTest extends TestCase
     }
 
     #[Test]
+    public function la_sesion_activa_se_invalida_cuando_cambia_la_contrasena_del_usuario(): void
+    {
+        $user = User::factory()->create([
+            'username' => 'sesion01',
+            'status' => UserStatus::Activo,
+        ]);
+
+        $this->post('/login', [
+            'login' => 'sesion01',
+            'password' => 'password',
+        ])->assertRedirect('/dashboard');
+
+        $this->get('/dashboard')->assertOk();
+
+        User::whereKey($user->id)->update([
+            'password' => Hash::make('NuevaClave-2026'),
+        ]);
+
+        Auth::forgetGuards();
+
+        $this->get('/dashboard')->assertRedirect('/login');
+        $this->assertGuest();
+    }
+
+    #[Test]
+    public function un_admin_conserva_su_sesion_actual_al_cambiar_su_propia_contrasena_en_usuarios(): void
+    {
+        $admin = $this->crearAdministrador('adminpass');
+
+        $this->post('/login', [
+            'login' => 'adminpass',
+            'password' => 'password',
+        ])->assertRedirect('/dashboard');
+
+        $this->get('/users')->assertOk();
+
+        $this->put("/users/{$admin->id}", $this->payloadUsuario($admin, [
+            'password' => 'NuevaClave-2026',
+            'password_confirmation' => 'NuevaClave-2026',
+        ]))->assertRedirect('/users');
+
+        Auth::forgetGuards();
+
+        $this->get('/users')->assertOk();
+        $this->assertAuthenticatedAs($admin);
+    }
+
+    #[Test]
     public function el_registro_publico_devuelve_404_cuando_esta_desactivado(): void
     {
         // El middleware registration.enabled lee la config en cada petición.
@@ -378,6 +428,127 @@ class StarterKitSecurityTest extends TestCase
         $this->assertDatabaseHas('roles', ['id' => $adminRole->id]);
     }
 
+    #[Test]
+    public function un_rol_limitado_no_puede_crear_usuarios_con_un_rol_superior(): void
+    {
+        $soporteRole = Role::create(['name' => 'Soporte', 'guard_name' => 'web']);
+        $soporteRole->givePermissionTo(['users.view', 'users.create']);
+
+        $soporte = User::factory()->create(['username' => 'soporte01', 'status' => UserStatus::Activo]);
+        $soporte->assignRole($soporteRole);
+
+        $this->actingAs($soporte)->post('/users', [
+            'name' => 'Escalada Admin',
+            'username' => 'escalada1',
+            'email' => 'escalada@sistema.local',
+            'password' => 'Cl4ve-Segura-2026',
+            'password_confirmation' => 'Cl4ve-Segura-2026',
+            'status' => UserStatus::Activo->value,
+            'role' => 'Administrador',
+        ])->assertSessionHasErrors('role');
+
+        $this->assertDatabaseMissing('users', ['username' => 'escalada1']);
+    }
+
+    #[Test]
+    public function un_rol_limitado_no_puede_editar_ni_eliminar_a_un_usuario_con_mas_permisos(): void
+    {
+        $soporteRole = Role::create(['name' => 'SoporteEdit', 'guard_name' => 'web']);
+        $soporteRole->givePermissionTo(['users.view', 'users.edit', 'users.delete']);
+
+        $soporte = User::factory()->create(['username' => 'soporte02', 'status' => UserStatus::Activo]);
+        $soporte->assignRole($soporteRole);
+
+        $admin = $this->crearAdministrador('adminobj');
+
+        $this->actingAs($soporte)
+            ->put("/users/{$admin->id}", $this->payloadUsuario($admin, ['email' => 'tomado@sistema.local']))
+            ->assertForbidden();
+
+        $this->actingAs($soporte)
+            ->delete("/users/{$admin->id}")
+            ->assertForbidden();
+
+        $this->assertNotSame('tomado@sistema.local', $admin->fresh()->email);
+        $this->assertNotNull($admin->fresh());
+    }
+
+    #[Test]
+    public function un_rol_con_edicion_de_roles_no_puede_otorgar_permisos_que_no_posee_ni_editar_roles_superiores(): void
+    {
+        $gestorRole = Role::create(['name' => 'GestorRoles', 'guard_name' => 'web']);
+        $gestorRole->givePermissionTo(['roles.view', 'roles.create', 'roles.edit', 'roles.delete']);
+
+        $gestor = User::factory()->create(['username' => 'gestor01', 'status' => UserStatus::Activo]);
+        $gestor->assignRole($gestorRole);
+
+        $adminRole = Role::findByName('Administrador');
+
+        $this->actingAs($gestor)
+            ->post('/roles', [
+                'name' => 'RolEscalado',
+                'permissions' => ['users.view', 'users.delete'],
+            ])
+            ->assertSessionHasErrors('permissions');
+
+        $this->actingAs($gestor)
+            ->put("/roles/{$adminRole->id}", [
+                'name' => 'Administrador',
+                'permissions' => ['roles.view'],
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($gestor)
+            ->delete("/roles/{$adminRole->id}")
+            ->assertForbidden();
+    }
+
+    #[Test]
+    public function privilege_guard_bloquea_siempre_al_superadmin_como_objetivo_o_rol_asignable(): void
+    {
+        $admin = $this->crearAdministrador('adminguard');
+        $superAdmin = User::where('username', config('auth.superadmin.username'))->firstOrFail();
+        $superAdminRole = Role::findByName('SuperAdmin');
+
+        $this->assertFalse(PrivilegeGuard::canManageUser($admin, $superAdmin));
+        $this->assertFalse(PrivilegeGuard::canAssignRole($admin, 'SuperAdmin'));
+        $this->assertFalse(PrivilegeGuard::canAssignRole($admin, 'SUPERADMIN'));
+        $this->assertFalse(PrivilegeGuard::canManageRole($admin, $superAdminRole));
+    }
+
+    #[Test]
+    public function las_confirmaciones_de_eliminacion_no_interpolan_nombres_dentro_de_javascript_inline(): void
+    {
+        $admin = $this->crearAdministrador('adminxss');
+
+        $malicioso = User::factory()->create([
+            'username' => 'xssuser01',
+            'name' => "x');alert(1);//",
+            'status' => UserStatus::Activo,
+        ]);
+
+        Role::create([
+            'name' => "Rol');alert(1);//",
+            'guard_name' => 'web',
+        ]);
+
+        $this->actingAs($admin)
+            ->get('/users')
+            ->assertOk()
+            ->assertDontSee('confirm(', false)
+            ->assertDontSee("x');alert(1);//", false)
+            ->assertSee('x-text="deleteUser.name"', false);
+
+        $this->actingAs($admin)
+            ->get('/roles')
+            ->assertOk()
+            ->assertDontSee('confirm(', false)
+            ->assertDontSee("Rol');alert(1);//", false)
+            ->assertSee('x-text="deleteRole.name"', false);
+
+        $this->assertNotNull($malicioso->id);
+    }
+
     // ------------------------------------------------------------------
     // Perfil
     // ------------------------------------------------------------------
@@ -407,6 +578,7 @@ class StarterKitSecurityTest extends TestCase
         $this->actingAs($user)->patch('/profile', [
             'name' => 'Nombre Nuevo',
             'email' => 'NUEVO@Sistema.Local',
+            'current_password' => 'password',
             'username' => 'hackeado',
             'status' => UserStatus::Bloqueado->value,
         ])->assertSessionHasNoErrors()->assertRedirect('/profile');
@@ -430,7 +602,29 @@ class StarterKitSecurityTest extends TestCase
         $this->seed(RoleAndPermissionSeeder::class);
 
         $this->assertSame(1, User::role('SuperAdmin')->count());
-        $this->assertSame(2, Role::count());
+        $this->assertSame(
+            2,
+            Role::whereIn('name', ['SuperAdmin', 'Administrador'])->count()
+        );
+    }
+
+    #[Test]
+    public function guardar_un_rol_con_acciones_incluye_automaticamente_el_permiso_view_del_modulo(): void
+    {
+        $admin = $this->crearAdministrador('adminview');
+
+        $this->actingAs($admin)
+            ->post('/roles', [
+                'name' => 'Capturista',
+                'permissions' => ['users.create'],
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect('/roles');
+
+        $capturista = Role::findByName('Capturista');
+
+        $this->assertTrue($capturista->hasPermissionTo('users.create'));
+        $this->assertTrue($capturista->hasPermissionTo('users.view'));
     }
 
     #[Test]

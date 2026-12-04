@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\PrivilegeGuard;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -15,9 +16,15 @@ class StoreRoleRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->merge([
+        $merged = [
             'name' => trim((string) $this->input('name')),
-        ]);
+        ];
+
+        if (is_array($this->input('permissions'))) {
+            $merged['permissions'] = PrivilegeGuard::withModuleViewPermissions($this->input('permissions'));
+        }
+
+        $this->merge($merged);
     }
 
     public function rules(): array
@@ -28,13 +35,21 @@ class StoreRoleRequest extends FormRequest
                 'string',
                 'max:100',
                 function (string $attribute, mixed $value, Closure $fail): void {
-                    if (strcasecmp(trim((string) $value), 'SuperAdmin') === 0) {
+                    if (PrivilegeGuard::isSuperAdminRoleName((string) $value)) {
                         $fail('El nombre de rol SuperAdmin está reservado por el sistema.');
                     }
                 },
-                'unique:roles,name',
+                Rule::unique('roles', 'name')->where('guard_name', 'web'),
             ],
-            'permissions' => ['nullable', 'array'],
+            'permissions' => [
+                'nullable',
+                'array',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (is_array($value) && ! PrivilegeGuard::covers($this->user(), $value)) {
+                        $fail('No puedes otorgar permisos que tú mismo no posees.');
+                    }
+                },
+            ],
             'permissions.*' => [
                 'string',
                 Rule::exists('permissions', 'name')->where('guard_name', 'web'),

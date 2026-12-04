@@ -1,20 +1,22 @@
 # Laravel 13 Starter Kit
 
-Plantilla base limpia y segura para aplicaciones administrativas e internas (B2B) desarrollada con **Laravel 13**, **PHP 8.5**, **Laravel Breeze** (Blade + Tailwind CSS + Alpine.js) y **Spatie Laravel Permission**, lista para ejecutarse sobre **Docker / Laravel Sail** o entornos locales.
+Plantilla base limpia y segura para aplicaciones web, comerciales y administrativas desarrollada con **Laravel 13**, **PHP 8.5**, **Laravel Breeze** (Blade + **Tailwind CSS v4** + Alpine.js) y **Spatie Laravel Permission**, lista para ejecutarse sobre **Docker / Laravel Sail** o entornos locales.
 
 ## Características Principales
 
-- **Autenticación Dual (`email` o `username`):** Configurable mediante `AUTH_LOGIN_FIELD` (`both`, `email`, `username`), con validación dinámica, normalización a minúsculas y prevención de enumeración de cuentas (error genérico y tiempo de respuesta equivalente para usuarios inexistentes). La recuperación de contraseña (`/forgot-password` y `/reset-password`) también responde igual exista o no el correo.
-- **Control de Estatus en 3 Capas (`App\Enums\UserStatus`):**
+- **Autenticación Dual (`email` o `username`):** Configurable mediante `AUTH_LOGIN_FIELD` (`both`, `email`, `username`), con validación dinámica, normalización a minúsculas, doble limitador de intentos (`login|ip` + límite global por IP), re-hash automático de contraseñas antiguas y prevención de enumeración de cuentas (error genérico y tiempo de respuesta equivalente para usuarios inexistentes). La recuperación de contraseña (`/forgot-password` y `/reset-password`) envía los correos por cola (`ResetPasswordQueued`) e iguala el costo de hashing cuando no se emite enlace.
+- **Control de Estatus y Sesiones (`App\Enums\UserStatus` + `AuthenticateSession`):**
   1. Bloqueo de acceso en login para cuentas en estado `Baja` o `Bloqueado` (solo se informa el motivo tras validar credenciales).
   2. Registro público desactivado por defecto (`AUTH_ALLOW_REGISTRATION=false`), controlado en cada petición por el middleware `registration.enabled`.
-  3. Expulsión inmediata de sesión activa mediante el middleware `EnsureUserIsActive`.
-- **Roles y Permisos (`spatie/laravel-permission`):**
-  - Convención plana `modulo.accion` (`users.view`, `roles.create`, etc.).
+  3. Expulsión inmediata de sesión activa al cambiar el estatus (`EnsureUserIsActive`) e invalidación automática de otras sesiones abiertas al cambiar o restablecer la contraseña (`AuthenticateSession`).
+- **Roles, Permisos y Guardián de Privilegios (`spatie/laravel-permission` + `PrivilegeGuard`):**
+  - Convención plana `modulo.accion` (`users.view`, `roles.create`, etc.) con inclusión automática de `modulo.view` al guardar acciones de un módulo.
+  - Regla estricta de subconjunto (`App\Support\PrivilegeGuard`): ningún usuario puede gestionar cuentas, asignar roles ni otorgar permisos superiores a los que él mismo posee.
   - Rol maestro `SuperAdmin` parametrizado desde `.env` (`config('auth.superadmin.*')`), oculto en listados y protegido contra edición, eliminación y auto-borrado. Nadie puede crear, renombrar ni asignar el rol `SuperAdmin` desde la interfaz.
   - Árbol de permisos agrupado dinámicamente por módulo con selección maestra en Alpine.js y traducciones en `config/permissions.php`.
-- **Gestión de Usuarios Segura:** un usuario no puede cambiar su propio estatus ni su propio rol, ni eliminar su propia cuenta desde el módulo de Usuarios.
-- **Gestión de Perfil Segura:** `username` de solo lectura (ignorado por el servidor aunque se envíe manualmente) y auto-eliminación de cuenta controlada por `AUTH_ALLOW_ACCOUNT_DELETION=false`.
+- **Gestión de Usuarios Segura y Transaccional:** operaciones de múltiples pasos envueltas en `DB::transaction`, borrado físico protegido ante llaves foráneas (`QueryException`, sugiriendo cambiar a estatus `Baja` cuando existen registros vinculados), e imposibilidad de cambiar el propio estatus/rol o auto-eliminarse desde Usuarios.
+- **Gestión de Perfil Segura:** `username` de solo lectura, confirmación obligatoria de `current_password` al modificar el correo electrónico propio y auto-eliminación de cuenta controlada por `AUTH_ALLOW_ACCOUNT_DELETION=false`.
+- **Versionado Centralizado:** número de versión único en `config('app.version')` (`APP_VERSION` en `.env`) reflejado automáticamente en el pie de página y documentado en [`CHANGELOG.md`](CHANGELOG.md).
 - **Seeder Idempotente y Seguro:** `RoleAndPermissionSeeder` puede ejecutarse varias veces sin duplicar datos, no pisa la personalización del rol `Administrador`, nunca promueve a un usuario existente a `SuperAdmin` y valida la configuración del usuario maestro antes de tocar la base de datos.
 - **Localización en Español (`es` / `es_MX`):** Mensajes de validación, interfaz y datos de prueba en español.
 - **Suite de Pruebas Automatizadas:** Pruebas de seguridad y control de acceso en `tests/Feature/StarterKitSecurityTest.php`, más las pruebas de Breeze adaptadas (login dual, registro con `username`), con nombres en español y ejecución sobre SQLite en memoria.
@@ -23,13 +25,16 @@ Plantilla base limpia y segura para aplicaciones administrativas e internas (B2B
 
 | Variable                      | Valor por defecto       | Descripción                                                                                      |
 | ----------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `APP_VERSION`                 | `1.0.0`                 | Versión visible en el pie de página (`config('app.version')`)                                    |
 | `AUTH_LOGIN_FIELD`            | `both`                  | Modo de acceso: `both` (correo o usuario), `email` o `username`                                  |
 | `AUTH_ALLOW_REGISTRATION`     | `false`                 | Habilita o deshabilita el registro público (`/register` responde `404` si está desactivado)      |
 | `AUTH_ALLOW_ACCOUNT_DELETION` | `false`                 | Habilita o deshabilita la auto-eliminación de cuenta en `/profile`                               |
+| `SESSION_SECURE_COOKIE`       | `null`                  | Definir en `true` en producción sobre HTTPS para que la cookie de sesión viaje solo cifrada      |
+| `TRUSTED_PROXIES`             | `null`                  | IPs/rangos CIDR de proxies confiables (ej. `10.0.0.0/8` o `*` detrás de Cloudflare/balanceador)  |
 | `SUPERADMIN_NAME`             | `Administrador General` | Nombre visible de la cuenta maestra inicial                                                      |
 | `SUPERADMIN_USERNAME`         | `superadmin`            | Clave de usuario maestra (alfanumérica ASCII, máx. 10 caracteres)                                |
 | `SUPERADMIN_EMAIL`            | `admin@sistema.local`   | Correo de la cuenta maestra inicial                                                              |
-| `SUPERADMIN_PASSWORD`         | `password`              | Contraseña inicial (fuera de `local` y `testing` exige >= 12 caracteres distintos de `password`) |
+| `SUPERADMIN_PASSWORD`         | *(sin fallback)*        | Contraseña inicial (fuera de `local` y `testing` exige >= 12 caracteres distintos de `password`) |
 
 > **Importante:** las variables `SUPERADMIN_*` solo se usan **la primera vez**, cuando todavía no existe ningún usuario con el rol `SuperAdmin`. Cambiarlas después y volver a ejecutar el seeder no modifica la cuenta existente; para eso edita el usuario desde la base de datos o con `tinker`. Si el `SUPERADMIN_USERNAME` o el correo ya pertenecen a otro usuario, el seeder se detiene con un error en lugar de promoverlo.
 
@@ -153,11 +158,13 @@ docker compose exec laravel.test ./vendor/bin/pint
 
 ## Antes de Publicar en Producción
 
-- `APP_ENV=production` y `APP_DEBUG=false`.
-- `SUPERADMIN_PASSWORD` robusta (>= 12 caracteres y distinta de `password`); el seeder se detiene si no se cumple.
-- `AUTH_ALLOW_REGISTRATION=false` y `AUTH_ALLOW_ACCOUNT_DELETION=false`, salvo que el proyecto lo requiera.
-- Configurar el correo saliente (`MAIL_*`) para que funcione la recuperación de contraseña. Si tu instalación no usa correo, desactiva las rutas `forgot-password` y `reset-password`.
+- `APP_ENV=production`, `APP_DEBUG=false` y `SESSION_SECURE_COOKIE=true` (sobre HTTPS).
+- `SUPERADMIN_PASSWORD` robusta (>= 12 caracteres y distinta de `password`). **Tras ejecutar el primer `db:seed`, elimina o deja vacía `SUPERADMIN_PASSWORD` en tu `.env`** y vuelve a correr `php artisan config:cache` para que la contraseña inicial no permanezca en texto plano.
+- `AUTH_ALLOW_REGISTRATION=false` y `AUTH_ALLOW_ACCOUNT_DELETION=false`, salvo que el proyecto incluya portal público de clientes.
+- Si despliegas detrás de un proxy inverso, balanceador o Cloudflare, define `TRUSTED_PROXIES` en `.env` con las IPs/CIDR de tu proxy para que los limitadores por IP y las URLs HTTPS operen con la IP real del cliente.
+- Configurar el correo saliente (`MAIL_*`) y mantener activo un worker de colas (`php artisan queue:work` mediante Supervisor o systemd; en desarrollo `php artisan queue:listen`) para procesar los correos de recuperación (`ResetPasswordQueued`).
 - Ejecutar `php artisan config:cache`, `route:cache` y `view:cache` en el despliegue.
+- Nota sobre Docker: el archivo `compose.yaml` incluido está pensado para **desarrollo local** (con puertos enlazados a `127.0.0.1`).
 - Si cambias el costo de hash (`BCRYPT_ROUNDS`), ejecuta `php artisan cache:clear` para regenerar el hash de referencia del login.
 
 ## Documentación Técnica

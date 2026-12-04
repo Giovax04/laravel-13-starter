@@ -13,7 +13,16 @@
         @csrf
     </form>
 
-    <form method="post" action="{{ route('profile.update') }}" class="mt-6 space-y-6">
+    <form method="post"
+          action="{{ route('profile.update') }}"
+          class="mt-6 space-y-6"
+          x-data="{
+              email: @js(old('email', $user->email)),
+              originalEmail: @js($user->email),
+              get emailChanged() {
+                  return this.email.trim().toLowerCase() !== this.originalEmail.trim().toLowerCase();
+              }
+          }">
         @csrf
         @method('patch')
 
@@ -36,8 +45,19 @@
 
         <div>
             <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" name="email" type="email" class="mt-1 block w-full" :value="old('email', $user->email)" required autocomplete="username" />
+            <x-text-input id="email" name="email" type="email" class="mt-1 block w-full" x-model="email" required autocomplete="email" />
             <x-input-error class="mt-2" :messages="$errors->get('email')" />
+
+            <div x-show="emailChanged || @js($errors->has('current_password'))" x-cloak class="mt-4">
+                <x-input-label for="profile_current_password" :value="__('Contraseña actual (requerida para cambiar tu correo)')" />
+                <x-text-input id="profile_current_password"
+                              name="current_password"
+                              type="password"
+                              class="mt-1 block w-full"
+                              autocomplete="current-password"
+                              x-bind:required="emailChanged" />
+                <x-input-error class="mt-2" :messages="$errors->get('current_password')" />
+            </div>
 
             @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
                 <div>

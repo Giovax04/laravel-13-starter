@@ -7,8 +7,8 @@ Documento de referencia interna que explica cómo operan la autenticación dual,
 ## 1. Stack y Entorno Base
 
 - **Backend:** Laravel 13.x sobre PHP 8.5 con Laravel Sail (Docker) y MySQL 8.4.
-- **Frontend:** Plantilla base estándar de Laravel Breeze (navegación superior Blade + Tailwind CSS + Alpine.js).
-- **Autorización:** `spatie/laravel-permission` con nomenclatura plana `modulo.accion` (`users.view`, `roles.create`, etc.) y bypass global mediante `Gate::before` para el rol maestro `SuperAdmin`.
+- **Frontend:** Plantilla base de Laravel Breeze actualizada a **Tailwind CSS v4** (`@tailwindcss/vite` + `@tailwindcss/forms`) y Alpine.js.
+- **Autorización:** `spatie/laravel-permission` con nomenclatura plana `modulo.accion` (`users.view`, `roles.create`, etc.), regla de subconjunto en `App\Support\PrivilegeGuard` y bypass global mediante `Gate::before` para el rol maestro `SuperAdmin`.
 - **Localización:** Español (`es` y `es_MX`) mediante `laravel-lang/common`.
 - **Pruebas:** PHPUnit sobre SQLite en memoria (ver sección 6).
 
@@ -28,8 +28,8 @@ El acceso al sistema está protegido en tres momentos distintos del ciclo de vid
 3. **Prevención de enumeración de cuentas (error genérico):** Consulta el usuario y valida primero la contraseña. Si el usuario no existe o la contraseña no coincide, incrementa el `RateLimiter` y devuelve siempre el error genérico `auth.failed`.
 4. **Prevención de enumeración por tiempo (hash dummy):** Si el usuario no existe, se ejecuta igualmente `Hash::check` contra un hash de referencia (`Cache::rememberForever('auth.dummy_hash', ...)`) generado con el mismo costo configurado. Así, el tiempo de respuesta de un usuario inexistente es equivalente al de uno existente con contraseña incorrecta.
    - Si cambias `BCRYPT_ROUNDS` en un entorno ya desplegado, ejecuta `php artisan cache:clear` para regenerar ese hash.
-5. **Validación de estatus post-credenciales:** Únicamente cuando las credenciales son válidas comprueba `status === UserStatus::Activo`. Si la cuenta está en `UserStatus::Baja` o `UserStatus::Bloqueado`, incrementa el contador de intentos (`RateLimiter::hit`) y muestra el mensaje específico (`account.baja`, `account.bloqueado` o `account.inactivo`) sin abrir sesión.
-6. Aplica protección contra fuerza bruta (`RateLimiter`) limitada a 5 intentos por combinación de credencial e IP.
+5. **Validación de estatus post-credenciales:** Únicamente cuando las credenciales son válidas comprueba `$user->isActive()`. Si la cuenta está en `UserStatus::Baja` o `UserStatus::Bloqueado`, incrementa los contadores de intentos (`RateLimiter::hit`) y muestra el mensaje específico (`account.baja`, `account.bloqueado` o `account.inactivo`) sin abrir sesión. Si el hash requiere actualizarse (`Hash::needsRehash`), se re-hashea automáticamente al autenticar.
+6. Aplica doble protección contra fuerza bruta (`RateLimiter`): 5 intentos por combinación `login|ip` y 30 intentos por minuto globales por `ip`.
 
 ### Capa 2: Registro Público Controlado (`routes/auth.php` + `EnsureRegistrationIsEnabled`)
 
@@ -38,22 +38,21 @@ El acceso al sistema está protegido en tres momentos distintos del ciclo de vid
    - Cambiar el valor no requiere limpiar la caché de rutas (solo la de configuración si usas `config:cache`).
    - Las pruebas pueden activar o desactivar el registro con `config(['auth.allow_registration' => true])`.
 3. Las vistas deben consultar `config('auth.allow_registration')` para mostrar u ocultar enlaces de registro; **no** usar `Route::has('register')`, porque la ruta siempre existe.
-4. `RegisteredUserController` normaliza `username` (`alpha_num`, `max:10`, minúsculas) y `email` (minúsculas) en `prepareForValidation()` y asigna `UserStatus::Activo` por defecto.
+4. `RegisteredUserController` normaliza `username` (`alpha_num:ascii`, `max:10`, minúsculas) y `email` (minúsculas) en `store()` y asigna `UserStatus::Activo` por defecto, protegido con `throttle:6,1`.
 
-### Capa 3: Expulsión en Caliente (`app/Http/Middleware/EnsureUserIsActive.php`)
+### Capa 3: Expulsión en Caliente e Invalidación de Sesiones (`EnsureUserIsActive` + `AuthenticateSession`)
 
-1. Registrado en el grupo `web` dentro de `bootstrap/app.php` (`$middleware->web(append: [EnsureUserIsActive::class])`), por lo que cubre todas las rutas web, incluidas las de `profile.*`.
-2. En cada petición autenticada comprueba que `$request->user()->status === UserStatus::Activo`.
-3. Si un administrador cambia el estatus de un usuario a `Baja` o `Bloqueado` mientras el usuario tiene sesión abierta, el middleware cierra su sesión inmediatamente (`Auth::guard('web')->logout()`), invalida la sesión, regenera el token CSRF y redirige a `/login` con el motivo como error del campo `login` (`->withErrors(['login' => $message])`).
+1. Registrados en el grupo `web` dentro de `bootstrap/app.php` (`AuthenticateSession::class` y `EnsureUserIsActive::class`), cubriendo todas las rutas web.
+2. `AuthenticateSession` invalida automáticamente cualquier otra sesión abierta si cambia la contraseña del usuario (por restablecimiento o edición administrativa).
+3. En cada petición autenticada, `EnsureUserIsActive` comprueba `$request->user()->isActive()`.
+4. Si un administrador cambia el estatus de un usuario a `Baja` o `Bloqueado` mientras el usuario tiene sesión abierta, el middleware cierra su sesión inmediatamente (`Auth::guard('web')->logout()`), invalida la sesión, regenera el token CSRF y redirige a `/login` con el motivo como error del campo `login` (`->withErrors(['login' => $message])`).
 
 ### Recuperación de contraseña sin enumeración de cuentas
 
-El flujo de Breeze viene con dos fugas que el kit corrige:
+El flujo de Breeze viene con fugas que el kit corrige:
 
-1. **`PasswordResetLinkController@store` (`/forgot-password`):** ignora a propósito el resultado de `Password::sendResetLink()` y siempre responde con el mismo mensaje (`account.reset_link_sent`), exista o no el correo y aunque se haya alcanzado el límite de envíos. Normaliza el correo a minúsculas antes de validar.
-2. **`NewPasswordController@store` (`/reset-password`):** cuando el restablecimiento falla, "usuario inexistente" y "token inválido" devuelven el mismo error (`account.reset_invalid`) sobre el campo `email`. Normaliza el correo a minúsculas y compara el estado con `===`.
-
-Lo que **no** cubre: la diferencia de tiempo entre enviar un correo y no enviarlo. Si es relevante, envía la notificación de restablecimiento por cola (queue).
+1. **`PasswordResetLinkController@store` (`/forgot-password`):** ignora a propósito el resultado de `Password::sendResetLink()`, envía la notificación en segundo plano (`App\Notifications\ResetPasswordQueued`) y, cuando no se genera token (correo inexistente o en enfriamiento), ejecuta un `Hash::check` contra `auth.dummy_hash` para igualar el costo de bcrypt. Siempre responde con el mismo mensaje (`account.reset_link_sent`).
+2. **`NewPasswordController@store` (`/reset-password`):** cuando el restablecimiento falla, "usuario inexistente" y "token inválido" devuelven el mismo error (`account.reset_invalid`) sobre el campo `email`. Ambas rutas cuentan con `throttle:6,1`.
 
 ### Mensajes de cuenta (`lang/es/account.php`)
 
@@ -66,6 +65,8 @@ return [
     'baja' => 'Tu cuenta se encuentra dada de baja. Contacta al administrador.',
     'bloqueado' => 'Tu cuenta se encuentra bloqueada. Contacta al administrador.',
     'inactivo' => 'Tu cuenta no está activa. Contacta al administrador.',
+    'superadmin_undeletable' => 'La cuenta maestra SuperAdmin no puede eliminarse.',
+    'cannot_delete_linked' => 'No es posible eliminar la cuenta porque tiene registros asociados.',
     'reset_link_sent' => 'Si el correo está registrado, te enviaremos un enlace para restablecer tu contraseña.',
     'reset_invalid' => 'El enlace de restablecimiento no es válido o ha expirado. Solicita uno nuevo.',
 ];
@@ -210,18 +211,24 @@ docker compose exec laravel.test php artisan make:test ProductoCrudTest
 ./vendor/bin/sail artisan make:test ProductoCrudTest
 ```
 
-### Paso 2: Implementar los archivos generados
+### Paso 2: Implementar los archivos generados (con las consideraciones de seguridad del Kit)
 
 1. **`database/migrations/xxxx_create_productos_table.php`**: Define las columnas e índices del recurso.
+   - *Relaciones con usuarios:* si guardas quién creó un registro interno (`created_by`), usa `->constrained('users')->restrictOnDelete()` para impedir borrar empleados con historial; si guardas compras de clientes públicos (`customer_id`), usa `->nullable()->constrained('users')->nullOnDelete()` para conservar el historial contable aunque el cliente elimine su cuenta.
 2. **`database/factories/ProductoFactory.php`**: Define datos de prueba en español (`es_MX`) para los tests.
 3. **`app/Models/Producto.php`**: Utiliza atributos modernos de PHP 8.5 (`#[Fillable([...])]`) y el método `casts()`.
 4. **`app/Http/Requests/StoreProductoRequest.php`**: Valida `$this->user()->can('productos.create')` en `authorize()`, normaliza datos en `prepareForValidation()` y define reglas y mensajes en español.
 5. **`app/Http/Requests/UpdateProductoRequest.php`**: Valida `$this->user()->can('productos.edit')` en `authorize()`, aplica reglas `Rule::unique(...)->ignore(...)` y define mensajes en español.
-6. **`app/Http/Controllers/ProductoController.php`**: Implementa `index` (con buscador y `paginate()`), `store`, `update`, `destroy` y cualquier método adicional del módulo (por ejemplo `export()`), omitiendo `create` y `edit` porque la captura ocurre en modales.
-7. **`resources/views/productos/index.blade.php`**: Extiende `<x-app-layout>`, incluye barra de búsqueda, tabla paginada, botones protegidos con `@can('productos.create')`, `@can('productos.edit')`, `@can('productos.delete')` (y `@can('productos.export')` si aplica), además de los dos modales `<x-modal>` (`create-producto` y `edit-producto`) controlados con Alpine.js y reapertura automática mediante `<input type="hidden" name="_modal" ...>`.
-8. **`tests/Feature/ProductoCrudTest.php`**: Prueba PHPUnit con `RefreshDatabase`, nombres en español y atributo `#[Test]`, que verifica denegación `403` sin permisos y el ciclo completo de operaciones con un rol autorizado.
-
-> **Mensajes de texto:** en lugar de escribir los mensajes en el controlador, puedes crear `lang/es/productos.php` y usar `trans('productos.creado')`. No modifiques los archivos de `laravel-lang` (`auth.php`, `validation.php`, `passwords.php`, `pagination.php`), porque una actualización de traducciones puede sobrescribirlos; los mensajes propios del kit viven en archivos aparte (por ejemplo `lang/es/account.php`).
+6. **`app/Http/Controllers/ProductoController.php`**: Implementa `index`, `store`, `update`, `destroy` y cualquier método adicional (ej. `export()`), omitiendo `create` y `edit` porque la captura ocurre en modales:
+   - En `index()`: escapa comodines del buscador antes del `LIKE` con `$escapedSearch = addcslashes($search, '%_\\');` y carga relaciones con `with(...)` para evitar consultas N+1.
+   - En `store()` y `update()`: si guardas en más de una tabla (ej. producto + imágenes o categorías), envuelve la operación en `DB::transaction(...)`.
+   - En `destroy()`: envuelve `$producto->delete()` en `try / catch (QueryException)` para mostrar un mensaje amigable si existen registros hijos vinculados.
+7. **`resources/views/productos/index.blade.php`**: Extiende `<x-app-layout>`, incluye barra de búsqueda, tabla paginada, botones protegidos con `@can('productos.*')` y los **tres modales `<x-modal>`** (`create-producto`, `edit-producto` y `delete-producto`):
+   - **Seguridad XSS en Alpine.js:** dentro de `x-data` y `openEdit(...)` / `openDelete(...)`, pasa **siempre** valores dinámicos y `old()` mediante `@js(...)` (nunca interpoles `'{{ $valor }}'` ni `'{{ old(...) }}'` entre comillas simples), y muestra el nombre en el modal de borrado con `x-text` en lugar de `confirm()` nativo.
+   - Usa `<input type="hidden" name="_modal" value="...">` para reabrir automáticamente el modal activo si falla la validación.
+8. **`lang/es/productos.php` y `tests/Feature/ProductoCrudTest.php`**:
+   - Crea `lang/es/productos.php` para los mensajes flash (`trans('productos.created')`, etc.), igual que `lang/es/users.php` y `lang/es/roles.php`. No modifiques los archivos de `laravel-lang` (`auth.php`, `validation.php`, `passwords.php`, `pagination.php`), porque una actualización puede sobrescribirlos.
+   - En `ProductoCrudTest.php`, usa `RefreshDatabase`, nombres en español con `#[Test]` y verifica tanto `403` sin permisos como el flujo completo CRUD.
 
 ### Paso 3: Registrar el módulo y permisos (básicos y personalizados) en los 4 archivos del núcleo
 
@@ -383,13 +390,13 @@ docker compose exec laravel.test php artisan permission:cache-reset
 
 ## 9. Decisiones de Diseño y Límites Conocidos
 
-Estos puntos son decisiones conscientes (o riesgos a vigilar) y conviene tenerlos presentes al extender el kit:
+Estos puntos son decisiones conscientes y conviene tenerlos presentes al extender el kit:
 
-1. **Sin jerarquía de roles.** Quien tiene `users.edit` o `roles.edit` puede asignar cualquier rol o permiso, excepto el rol `SuperAdmin`. Si un proyecto necesita que un rol no pueda otorgar permisos que él mismo no posee, hay que implementarlo explícitamente.
-2. **`modulo.view` es prerrequisito** de las demás acciones del módulo por el anidamiento de grupos de rutas (sección 5).
-3. **Eliminación real de usuarios.** `UserController@destroy` ejecuta `delete()`. Antes de agregar módulos que guarden referencias a usuarios (por ejemplo `created_by`), decide entre `SoftDeletes` o pasar al usuario a estatus `Baja` para no dejar registros huérfanos.
-4. **El rol `Administrador` es editable.** Si se renombra o elimina desde la interfaz, el seeder lo vuelve a crear con todos los permisos al ejecutarse de nuevo.
-5. **Rate limiting del login por `login|ip`.** Un atacante que pruebe muchos usuarios distintos desde una misma IP no alcanza el límite por clave. Si el proyecto lo requiere, agrega un segundo limitador solo por IP con un umbral más alto.
-6. **Recuperación de contraseña.** Las respuestas de `/forgot-password` y `/reset-password` ya son genéricas (ver sección 2). Queda únicamente la diferencia de tiempo entre enviar y no enviar el correo; se cierra enviando la notificación por cola. Si la instalación no usa correo saliente, desactiva esas rutas.
+1. **Regla de subconjunto de privilegios (`PrivilegeGuard`).** Ningún usuario puede editar/eliminar cuentas ni crear/editar/asignar roles que posean permisos fuera de su propio conjunto de permisos; `SuperAdmin` permanece blindado y oculto en todo momento.
+2. **`modulo.view` como prerrequisito garantizado.** El anidamiento de rutas exige `modulo.view`, y `StoreRoleRequest` / `UpdateRoleRequest` lo agregan automáticamente cuando se marca cualquier otra acción del módulo.
+3. **Borrado físico protegido + estatus `Baja`.** `UserController@destroy` ejecuta eliminación física envuelta en `try / catch (QueryException)`: las cuentas creadas por error sin actividad se limpian sin dejar `username`/`email` bloqueados, y cuando existan tablas relacionadas con `restrictOnDelete()`, el sistema impide el borrado e invita a usar el estatus `Baja`. En portales con clientes (`AUTH_ALLOW_ACCOUNT_DELETION=true`), esto permite cumplir privacidad usando `nullOnDelete()` sobre el historial transaccional.
+4. **El rol `Administrador` es personalizable.** Si se renombra o elimina desde la interfaz, el seeder lo vuelve a crear con todos los permisos al ejecutarse de nuevo; si solo se le quitan permisos puntuales, el seeder respeta esa personalización.
+5. **Registro público y enumeración.** Si en un proyecto futuro habilitas `AUTH_ALLOW_REGISTRATION=true`, ten presente que las reglas `unique` de registro informan si un correo o `username` ya está ocupado.
+6. **Worker de colas requerido para correos.** `ResetPasswordQueued` encola los correos de recuperación; asegúrate de ejecutar `php artisan queue:listen` en desarrollo y `php artisan queue:work` (Supervisor/systemd) en producción.
 7. **SQLite en pruebas vs. MySQL en producción.** Ver nota de la sección 6.
-8. **Mensajes en controladores.** Algunos mensajes de éxito/error de `UserController` y `RoleController` están escritos directamente en español. Si el kit se usará en más de un idioma, muévelos a `lang/es/users.php` y `lang/es/roles.php`.
+8. **Traducciones desacopladas y versionado.** Los mensajes de controladores viven en `lang/es/users.php` y `lang/es/roles.php`, y la versión visible en el pie de página se controla desde un único punto en `config('app.version')` (`APP_VERSION`).
