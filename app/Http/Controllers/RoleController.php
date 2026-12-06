@@ -26,7 +26,7 @@ class RoleController extends Controller
             ->with('permissions')
             ->withCount('users')
             ->when($search !== '', function ($query) use ($escapedSearch) {
-                $query->where('name', 'like', "%{$escapedSearch}%");
+                $query->whereLike('name', "%{$escapedSearch}%");
             })
             ->orderBy('name')
             ->paginate(10)

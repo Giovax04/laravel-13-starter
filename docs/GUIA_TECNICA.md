@@ -183,7 +183,7 @@ docker compose exec laravel.test php artisan test --filter=StarterKitSecurityTes
 ./vendor/bin/sail artisan test --filter=StarterKitSecurityTest
 ```
 
-> **SQLite vs. MySQL:** SQLite distingue mayúsculas y minúsculas en comparaciones de texto y MySQL no (según la collation). Esto ayuda a detectar errores de normalización, pero conviene validar el despliegue contra MySQL (por ejemplo, con un workflow de CI que use un servicio MySQL).
+> **SQLite vs. MySQL / PostgreSQL:** SQLite distingue mayúsculas y minúsculas en comparaciones exactas (`=`) mientras MySQL no (según la collation), y PostgreSQL sí distingue mayúsculas en `LIKE` estándar. Por ello los buscadores del Kit usan `whereLike()` / `orWhereLike()` (que compilan a `ILIKE` en PostgreSQL y `LIKE` en MySQL/SQLite). Ten en cuenta además que `addcslashes($search, '%_\\')` escapa `%` y `_` con `\` como esperan MySQL y PostgreSQL, mientras que SQLite en `LIKE` no interpreta `\` como escape por defecto; conviene validar el despliegue contra el motor real de producción (MySQL o PostgreSQL).
 
 ---
 
@@ -220,7 +220,7 @@ docker compose exec laravel.test php artisan make:test ProductoCrudTest
 4. **`app/Http/Requests/StoreProductoRequest.php`**: Valida `$this->user()->can('productos.create')` en `authorize()`, normaliza datos en `prepareForValidation()` y define reglas y mensajes en español.
 5. **`app/Http/Requests/UpdateProductoRequest.php`**: Valida `$this->user()->can('productos.edit')` en `authorize()`, aplica reglas `Rule::unique(...)->ignore(...)` y define mensajes en español.
 6. **`app/Http/Controllers/ProductoController.php`**: Implementa `index`, `store`, `update`, `destroy` y cualquier método adicional (ej. `export()`), omitiendo `create` y `edit` porque la captura ocurre en modales:
-   - En `index()`: escapa comodines del buscador antes del `LIKE` con `$escapedSearch = addcslashes($search, '%_\\');` y carga relaciones con `with(...)` para evitar consultas N+1.
+   - En `index()`: escapa comodines del buscador con `$escapedSearch = addcslashes($search, '%_\\');`, filtra con `whereLike()` / `orWhereLike()` (para mantener compatibilidad insensible a mayúsculas en PostgreSQL mediante `ILIKE`, además de MySQL y SQLite, agrupando condiciones `orWhereLike` dentro de `$query->where(fn ($q) => ...)`) y carga relaciones con `with(...)` para evitar consultas N+1.
    - En `store()` y `update()`: si guardas en más de una tabla (ej. producto + imágenes o categorías), envuelve la operación en `DB::transaction(...)`.
    - En `destroy()`: envuelve `$producto->delete()` en `try / catch (QueryException)` para mostrar un mensaje amigable si existen registros hijos vinculados.
 7. **`resources/views/productos/index.blade.php`**: Extiende `<x-app-layout>`, incluye barra de búsqueda, tabla paginada, botones protegidos con `@can('productos.*')` y los **tres modales `<x-modal>`** (`create-producto`, `edit-producto` y `delete-producto`):
@@ -398,5 +398,5 @@ Estos puntos son decisiones conscientes y conviene tenerlos presentes al extende
 4. **El rol `Administrador` es personalizable.** Si se renombra o elimina desde la interfaz, el seeder lo vuelve a crear con todos los permisos al ejecutarse de nuevo; si solo se le quitan permisos puntuales, el seeder respeta esa personalización.
 5. **Registro público y enumeración.** Si en un proyecto futuro habilitas `AUTH_ALLOW_REGISTRATION=true`, ten presente que las reglas `unique` de registro informan si un correo o `username` ya está ocupado.
 6. **Worker de colas requerido para correos.** `ResetPasswordQueued` encola los correos de recuperación; asegúrate de ejecutar `php artisan queue:listen` en desarrollo y `php artisan queue:work` (Supervisor/systemd) en producción.
-7. **SQLite en pruebas vs. MySQL en producción.** Ver nota de la sección 6.
+7. **SQLite en pruebas vs. MySQL / PostgreSQL en producción.** Ver nota de la sección 6.
 8. **Traducciones desacopladas y versionado.** Los mensajes de controladores viven en `lang/es/users.php` y `lang/es/roles.php`, y la versión visible en el pie de página se controla desde un único punto en `config('app.version')` (`APP_VERSION`).

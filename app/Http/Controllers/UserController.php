@@ -31,9 +31,9 @@ class UserController extends Controller
             ->with(['roles.permissions', 'permissions'])
             ->when($search !== '', function ($query) use ($escapedSearch) {
                 $query->where(function ($q) use ($escapedSearch) {
-                    $q->where('name', 'like', "%{$escapedSearch}%")
-                        ->orWhere('username', 'like', "%{$escapedSearch}%")
-                        ->orWhere('email', 'like', "%{$escapedSearch}%");
+                    $q->whereLike('name', "%{$escapedSearch}%")
+                        ->orWhereLike('username', "%{$escapedSearch}%")
+                        ->orWhereLike('email', "%{$escapedSearch}%");
                 });
             })
             ->orderBy('name')

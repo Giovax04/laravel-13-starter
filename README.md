@@ -50,7 +50,10 @@ Plantilla base limpia y segura para aplicaciones web, comerciales y administrati
 > Remove-Item -Recurse -Force .git; git init; git branch -M main
 > ```
 
-Antes de ejecutar `migrate:fresh --seed`, **revisa y personaliza las variables `SUPERADMIN_*` en tu `.env`**.
+**Antes de levantar los contenedores, edita tu `.env`** y revisa dos grupos de variables:
+
+- **`SUPERADMIN_*`:** define el usuario maestro antes de ejecutar las migraciones con datos iniciales.
+- **`DB_*`:** MySQL toma `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD` **solo la primera vez que se crea su volumen**. Si los cambias después, no se aplican hasta recrearlo con `docker compose down -v` (esto borra los datos de la base). Con el MySQL de Sail usa `DB_HOST=mysql` y un `DB_USERNAME` distinto de `root`: la imagen de MySQL no permite `root` como usuario regular y el contenedor no arranca.
 
 ### Opción A: Docker / Sail en Windows (PowerShell nativo sin WSL2)
 
@@ -60,15 +63,21 @@ git clone https://github.com/Giovax04/laravel-13-starter mi-proyecto
 cd mi-proyecto
 
 # 2. Instalar dependencias PHP con Composer vía Docker
-docker run --rm -v "${PWD}:/app" -w /app composer install
+#    (--ignore-platform-reqs: la imagen de Composer no trae PHP 8.5; la aplicación sí lo tiene dentro de Sail)
+docker run --rm -v "${PWD}:/app" -w /app composer install --ignore-platform-reqs
 
-# 3. Copiar archivo de entorno y levantar contenedores
+# 3. Copiar archivo de entorno y editarlo ANTES de levantar contenedores
+#    (personaliza DB_* si lo deseas y define SUPERADMIN_*)
 copy .env.example .env
-docker compose up -d
 
-# 4. Generar clave, migrar con datos iniciales y compilar assets
+# 4. Levantar contenedores (app + MySQL de Sail)
+#    --wait espera a que MySQL esté listo; si tu versión de Docker Compose no lo soporta,
+#    usa "docker compose up -d" y espera ~15 segundos la primera vez.
+docker compose up -d --wait
+
+# 5. Generar clave, migrar con datos iniciales y compilar assets
 docker compose exec laravel.test php artisan key:generate
-docker compose exec laravel.test php artisan migrate:fresh --seed
+docker compose exec laravel.test php artisan migrate --seed
 docker compose exec laravel.test npm install
 docker compose exec laravel.test npm run build
 ```
@@ -83,18 +92,58 @@ git clone https://github.com/Giovax04/laravel-13-starter mi-proyecto
 cd mi-proyecto
 
 # 2. Instalar dependencias PHP con Composer vía Docker
-docker run --rm -u "$(id -u):$(id -g)" -v "$(pwd):/var/www/html" -w /var/www/html laravelsail/php85-composer:latest composer install
+#    (--ignore-platform-reqs: la imagen de Composer no trae PHP 8.5; la aplicación sí lo tiene dentro de Sail)
+docker run --rm -u "$(id -u):$(id -g)" -v "$(pwd):/app" -w /app composer install --ignore-platform-reqs
 
-# 3. Copiar entorno y levantar Sail
+# 3. Copiar entorno y editarlo ANTES de levantar Sail
+#    (personaliza DB_* si lo deseas y define SUPERADMIN_*)
 cp .env.example .env
-./vendor/bin/sail up -d
 
-# 4. Generar clave, migrar con seeders y compilar assets
+# 4. Levantar contenedores (app + MySQL de Sail)
+#    --wait espera a que MySQL esté listo; si tu versión de Docker Compose no lo soporta,
+#    usa "./vendor/bin/sail up -d" y espera ~15 segundos la primera vez.
+./vendor/bin/sail up -d --wait
+
+# 5. Generar clave, migrar con seeders y compilar assets
 ./vendor/bin/sail artisan key:generate
-./vendor/bin/sail artisan migrate:fresh --seed
+./vendor/bin/sail artisan migrate --seed
 ./vendor/bin/sail npm install
 ./vendor/bin/sail npm run build
 ```
+
+> **`migrate --seed` vs `migrate:fresh --seed`:** en una instalación nueva usa `migrate --seed`. `migrate:fresh --seed` **elimina todas las tablas** antes de migrar; resérvalo para reiniciar tu base de datos de desarrollo, nunca lo ejecutes sobre una base con datos que quieras conservar.
+
+> **Puertos ocupados:** Si ya tienes otro servicio usando el puerto `80` o `3306` y aun así quieres levantar el MySQL de Sail aislado, define `APP_PORT=8080` y/o `FORWARD_DB_PORT=3307` en tu `.env` antes del paso 4.
+
+#### Extra: Levantar solo el contenedor de la aplicación (usando un MySQL existente)
+
+Si ya tienes un servidor MySQL activo en tu máquina o en otro contenedor Docker (por ejemplo, en el puerto `3306`) y no quieres crear otro:
+
+1. Crea previamente la base de datos y un **usuario dedicado** para el proyecto en tu servidor existente (evita usar `root`):
+   ```sql
+   CREATE DATABASE mi_proyecto CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE USER 'mi_usuario'@'%' IDENTIFIED BY 'tu_password';
+   GRANT ALL PRIVILEGES ON mi_proyecto.* TO 'mi_usuario'@'%';
+   ```
+   El servidor debe aceptar conexiones desde la red de Docker (el usuario `@'%'` de arriba lo permite; restríngelo si tu servidor es accesible desde otras redes).
+2. En tu `.env`, apunta `DB_HOST` hacia tu máquina y coloca tus credenciales:
+   ```env
+   DB_CONNECTION=mysql
+   DB_HOST=host.docker.internal
+   DB_PORT=3306
+   DB_DATABASE=mi_proyecto
+   DB_USERNAME=mi_usuario
+   DB_PASSWORD=tu_password
+   ```
+3. En el paso 4, levanta únicamente el contenedor de PHP con `--no-deps`:
+   ```bash
+   # Linux / macOS / WSL2
+   ./vendor/bin/sail up -d --no-deps laravel.test
+
+   # Windows PowerShell
+   docker compose up -d --no-deps laravel.test
+   ```
+4. Continúa normalmente con el paso 5 (`key:generate`, `migrate --seed`, `npm install` y `npm run build`).
 
 ### Opción C: Entorno Local sin Docker (PHP 8.5 + Composer + Node.js)
 
@@ -109,12 +158,12 @@ cd mi-proyecto
 composer install
 npm install
 
-# 3. Configurar entorno (ajusta DB_CONNECTION / DB_DATABASE en .env)
+# 3. Configurar entorno (ajusta DB_CONNECTION / DB_DATABASE y SUPERADMIN_* en .env)
 cp .env.example .env
 php artisan key:generate
 
 # 4. Ejecutar migraciones con datos iniciales y compilar assets
-php artisan migrate:fresh --seed
+php artisan migrate --seed
 npm run build
 ```
 

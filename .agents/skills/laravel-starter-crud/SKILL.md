@@ -24,7 +24,7 @@ Antes de generar o modificar un módulo, lee las **Secciones 7, 8 y 9** de `docs
 
 3. **Controlador (`*Controller`):**
    - Implementa `index`, `store`, `update`, `destroy` (sin `create`/`edit` separados).
-   - En `index`: escapa `%`, `_` y `\` antes de `LIKE` (`addcslashes($search, '%_\\')`), usa `with(...)` para evitar N+1 y pagina con `paginate(10)->withQueryString()`.
+   - En `index`: escapa `%`, `_` y `\` con `$escapedSearch = addcslashes($search, '%_\\')`, filtra con `whereLike('campo', "%{$escapedSearch}%")` / `orWhereLike(...)` (compatible con PostgreSQL `ILIKE`, MySQL y SQLite; agrupa varios `orWhereLike` dentro de `$query->where(fn ($q) => ...)`), usa `with(...)` para evitar N+1 y pagina con `paginate(10)->withQueryString()`.
    - En `store` y `update`: envuelve escrituras en más de una tabla con `DB::transaction()`.
    - En `destroy`: envuelve `$modelo->delete()` en `try / catch (QueryException)` devolviendo mensaje amigable si existen registros hijos vinculados.
    - Guarda los mensajes flash en `lang/es/<modulo>.php` (nunca edites archivos de `laravel-lang`).
