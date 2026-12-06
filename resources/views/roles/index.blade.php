@@ -20,8 +20,8 @@
          x-data="{
              createPermissions: @js(old('_modal') === 'create-role' ? old('permissions', []) : []),
              editRole: {
-                 id: '{{ old('role_id') }}',
-                 name: '{{ old('name') }}',
+                 id: @js(old('_modal') === 'edit-role' ? (string) old('role_id', '') : ''),
+                 name: @js(old('_modal') === 'edit-role' ? (string) old('name', '') : ''),
                  permissions: @js(old('_modal') === 'edit-role' ? old('permissions', []) : [])
              },
              openEdit(role) {
@@ -31,6 +31,17 @@
                      permissions: [...role.permissions]
                  };
                  $dispatch('open-modal', 'edit-role');
+             },
+             deleteRole: {
+                 id: '',
+                 name: ''
+             },
+             openDelete(role) {
+                 this.deleteRole = {
+                     id: role.id,
+                     name: role.name
+                 };
+                 $dispatch('open-modal', 'delete-role');
              }
          }">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
@@ -102,30 +113,30 @@
                                     {{ $role->users_count }}
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
-                                    @can('roles.edit')
-                                        <button type="button"
-                                                x-on:click="openEdit({
-                                                        id: {{ $role->id }},
-                                                        name: @js($role->name),
-                                                        permissions: @js($role->permissions->pluck('name')->values()->all())
-                                                    })"
-                                                class="text-gray-700 hover:text-black underline">
-                                            Editar
-                                        </button>
-                                    @endcan
+                                    @if (\App\Support\PrivilegeGuard::canManageRole(auth()->user(), $role))
+                                        @can('roles.edit')
+                                            <button type="button"
+                                                    x-on:click="openEdit({
+                                                            id: {{ $role->id }},
+                                                            name: @js($role->name),
+                                                            permissions: @js($role->permissions->pluck('name')->values()->all())
+                                                        })"
+                                                    class="text-gray-700 hover:text-black underline">
+                                                Editar
+                                            </button>
+                                        @endcan
 
-                                    @can('roles.delete')
-                                        <form method="POST"
-                                              action="{{ route('roles.destroy', $role) }}"
-                                              class="inline"
-                                              onsubmit="return confirm('¿Seguro que deseas eliminar el rol {{ $role->name }}?');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="text-red-600 hover:text-red-800 underline">
+                                        @can('roles.delete')
+                                            <button type="button"
+                                                    x-on:click="openDelete({
+                                                            id: {{ $role->id }},
+                                                            name: @js($role->name)
+                                                        })"
+                                                    class="text-red-600 hover:text-red-800 underline">
                                                 Eliminar
                                             </button>
-                                        </form>
-                                    @endcan
+                                        @endcan
+                                    @endif
                                 </td>
                             </tr>
                         @empty
@@ -249,6 +260,36 @@
                         <x-primary-button>
                             {{ __('Actualizar rol') }}
                         </x-primary-button>
+                    </div>
+                </form>
+            </x-modal>
+        @endcan
+
+        <!-- MODAL: ELIMINAR ROL -->
+        @can('roles.delete')
+            <x-modal name="delete-role" maxWidth="lg" focusable>
+                <form method="POST" :action="`{{ url('/roles') }}/${deleteRole.id}`" class="p-6">
+                    @csrf
+                    @method('DELETE')
+
+                    <h2 class="text-lg font-medium text-gray-900">
+                        {{ __('¿Seguro que deseas eliminar este rol?') }}
+                    </h2>
+
+                    <p class="mt-1 text-sm text-gray-600">
+                        {{ __('Se eliminará permanentemente el rol') }}
+                        <span class="font-semibold text-gray-900" x-text="deleteRole.name"></span>.
+                        {{ __('Solo es posible eliminarlo si no tiene usuarios asignados.') }}
+                    </p>
+
+                    <div class="mt-6 flex justify-end gap-3">
+                        <x-secondary-button x-on:click="$dispatch('close')">
+                            {{ __('Cancelar') }}
+                        </x-secondary-button>
+
+                        <x-danger-button>
+                            {{ __('Eliminar rol') }}
+                        </x-danger-button>
                     </div>
                 </form>
             </x-modal>

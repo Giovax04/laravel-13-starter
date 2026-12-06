@@ -4,6 +4,8 @@ namespace App\Http\Requests;
 
 use App\Enums\UserStatus;
 use App\Models\User;
+use App\Support\PrivilegeGuard;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -36,9 +38,15 @@ class StoreUserRequest extends FormRequest
             'role' => [
                 'required',
                 'string',
+                'bail',
                 Rule::exists('roles', 'name')
                     ->where('guard_name', 'web')
-                    ->whereNot('name', 'SuperAdmin'),
+                    ->whereNot('name', PrivilegeGuard::SUPERADMIN_ROLE),
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (! PrivilegeGuard::canAssignRole($this->user(), (string) $value)) {
+                        $fail('No puedes asignar un rol con más permisos que los tuyos.');
+                    }
+                },
             ],
         ];
     }

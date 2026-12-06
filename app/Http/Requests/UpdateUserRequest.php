@@ -4,6 +4,8 @@ namespace App\Http\Requests;
 
 use App\Enums\UserStatus;
 use App\Models\User;
+use App\Support\PrivilegeGuard;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -14,9 +16,11 @@ class UpdateUserRequest extends FormRequest
 {
     public function authorize(): bool
     {
+        /** @var User $targetUser */
         $targetUser = $this->route('user');
 
-        return $this->user()->can('users.edit') && ! $targetUser->hasRole('SuperAdmin');
+        return $this->user()->can('users.edit')
+            && PrivilegeGuard::canManageUser($this->user(), $targetUser);
     }
 
     protected function prepareForValidation(): void
@@ -37,9 +41,15 @@ class UpdateUserRequest extends FormRequest
         $roleRules = [
             'required',
             'string',
+            'bail',
             Rule::exists('roles', 'name')
                 ->where('guard_name', 'web')
-                ->whereNot('name', 'SuperAdmin'),
+                ->whereNot('name', PrivilegeGuard::SUPERADMIN_ROLE),
+            function (string $attribute, mixed $value, Closure $fail): void {
+                if (! PrivilegeGuard::canAssignRole($this->user(), (string) $value)) {
+                    $fail('No puedes asignar un rol con más permisos que los tuyos.');
+                }
+            },
         ];
 
         // Al editarse a sí mismo no puede cambiar su propio estatus ni su rol,

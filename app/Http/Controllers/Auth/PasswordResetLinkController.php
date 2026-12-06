@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -38,10 +40,15 @@ class PasswordResetLinkController extends Controller
             'email' => ['required', 'email'],
         ]);
 
-        // El resultado se ignora a propósito: mostrar mensajes distintos según
-        // el estado (usuario inexistente, límite de envíos) permitiría deducir
-        // qué correos están registrados.
-        Password::sendResetLink($request->only('email'));
+        $status = Password::sendResetLink($request->only('email'));
+
+        if ($status !== Password::RESET_LINK_SENT) {
+            $dummyHash = Cache::rememberForever(
+                'auth.dummy_hash',
+                fn (): string => Hash::make(Str::random(40))
+            );
+            Hash::check('dummy-reset-token', $dummyHash);
+        }
 
         return back()->with('status', trans('account.reset_link_sent'));
     }

@@ -14,7 +14,7 @@ class EnsureUserIsActive
     {
         $user = $request->user();
 
-        if ($user && $user->status !== UserStatus::Activo) {
+        if ($user && ! $user->isActive()) {
             $message = match ($user->status) {
                 UserStatus::Baja => trans('account.baja'),
                 UserStatus::Bloqueado => trans('account.bloqueado'),

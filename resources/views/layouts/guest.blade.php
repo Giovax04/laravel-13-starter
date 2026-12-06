@@ -25,6 +25,10 @@
             <div class="w-full sm:max-w-md mt-6 px-6 py-4 bg-white shadow-md overflow-hidden sm:rounded-lg">
                 {{ $slot }}
             </div>
+
+            <div class="mt-6 text-xs text-gray-400">
+                {{ config('app.name', 'Laravel') }} &middot; v{{ config('app.version') }}
+            </div>
         </div>
     </body>
 </html>
