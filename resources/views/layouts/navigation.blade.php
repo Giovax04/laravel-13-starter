@@ -1,126 +1,162 @@
-<nav x-data="{ open: false }" class="bg-white border-b border-gray-100">
-    <!-- Primary Navigation Menu -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex justify-between h-16">
-            <div class="flex">
-                <!-- Logo -->
-                <div class="shrink-0 flex items-center">
-                    <a href="{{ route('dashboard') }}">
-                        <x-application-logo class="block h-9 w-auto fill-current text-gray-800" />
-                    </a>
-                </div>
+<!-- Fondo oscuro para drawer móvil -->
+<div
+    x-show="sidebarOpen"
+    x-cloak
+    x-on:click="sidebarOpen = false"
+    x-transition:enter="transition-opacity ease-linear duration-200"
+    x-transition:enter-start="opacity-0"
+    x-transition:enter-end="opacity-100"
+    x-transition:leave="transition-opacity ease-linear duration-200"
+    x-transition:leave-start="opacity-100"
+    x-transition:leave-end="opacity-0"
+    class="fixed inset-0 z-30 bg-gray-900/50 lg:hidden"
+    aria-hidden="true"
+></div>
 
-                <!-- Navigation Links -->
-                <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
-                    <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
-                        {{ __('Dashboard') }}
-                    </x-nav-link>
+<!-- Menú Lateral Izquierdo (scroll independiente y modo riel de íconos al contraer) -->
+<aside
+    :class="[
+        sidebarOpen ? 'translate-x-0' : '-translate-x-full',
+        sidebarCollapsed ? 'w-64 lg:w-[4.5rem]' : 'w-64 lg:w-64'
+    ]"
+    class="fixed inset-y-0 left-0 z-40 bg-white border-r border-gray-200 flex flex-col shrink-0 overflow-hidden transition-all duration-200 ease-in-out lg:static lg:z-auto lg:translate-x-0"
+    aria-label="{{ __('Navegación principal') }}"
+>
+    <div
+        :class="sidebarCollapsed ? 'w-64 lg:w-[4.5rem]' : 'w-64'"
+        class="flex-1 flex flex-col min-h-0 transition-all duration-200 ease-in-out"
+    >
+        <!-- Encabezado del drawer en móvil -->
+        <div class="flex items-center justify-between h-16 px-4 border-b border-gray-200 shrink-0 lg:hidden">
+            <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 min-w-0">
+                <x-application-logo class="block h-8 w-auto fill-current text-gray-900 shrink-0" />
+                <span class="font-semibold text-base text-gray-900 truncate">
+                    {{ config('app.name', 'Laravel') }}
+                </span>
+            </a>
 
-                    @can('users.view')
-                        <x-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">
-                            {{ __('Usuarios') }}
-                        </x-nav-link>
-                    @endcan
-
-                    @can('roles.view')
-                        <x-nav-link :href="route('roles.index')" :active="request()->routeIs('roles.*')">
-                            {{ __('Roles y Permisos') }}
-                        </x-nav-link>
-                    @endcan
-                </div>
-            </div>
-
-
-
-            <!-- Settings Dropdown -->
-            <div class="hidden sm:flex sm:items-center sm:ms-6">
-                <x-dropdown align="right" width="48">
-                    <x-slot name="trigger">
-                        <button class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-gray-500 bg-white hover:text-gray-700 focus:outline-none transition ease-in-out duration-150">
-                            <div>{{ Auth::user()->name }}</div>
-
-                            <div class="ms-1">
-                                <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-                                    <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                                </svg>
-                            </div>
-                        </button>
-                    </x-slot>
-
-                    <x-slot name="content">
-                        <x-dropdown-link :href="route('profile.edit')">
-                            {{ __('Profile') }}
-                        </x-dropdown-link>
-
-                        <!-- Authentication -->
-                        <form method="POST" action="{{ route('logout') }}">
-                            @csrf
-
-                            <x-dropdown-link :href="route('logout')"
-                                    onclick="event.preventDefault();
-                                                this.closest('form').submit();">
-                                {{ __('Log Out') }}
-                            </x-dropdown-link>
-                        </form>
-                    </x-slot>
-                </x-dropdown>
-            </div>
-
-            <!-- Hamburger -->
-            <div class="-me-2 flex items-center sm:hidden">
-                <button @click="open = ! open" class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none focus:bg-gray-100 focus:text-gray-500 transition duration-150 ease-in-out">
-                    <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
-                        <path :class="{'hidden': open, 'inline-flex': ! open }" class="inline-flex" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                        <path :class="{'hidden': ! open, 'inline-flex': open }" class="hidden" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Responsive Navigation Menu -->
-    <div :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden">
-        <div class="pt-2 pb-3 space-y-1">
-            <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
-                {{ __('Dashboard') }}
-            </x-responsive-nav-link>
-
-            @can('users.view')
-                <x-responsive-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">
-                    {{ __('Usuarios') }}
-                </x-responsive-nav-link>
-            @endcan
-
-            @can('roles.view')
-                <x-responsive-nav-link :href="route('roles.index')" :active="request()->routeIs('roles.*')">
-                    {{ __('Roles y Permisos') }}
-                </x-responsive-nav-link>
-            @endcan
+            <button
+                type="button"
+                x-on:click="sidebarOpen = false"
+                class="p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+                aria-label="{{ __('Cerrar menú') }}"
+            >
+                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
         </div>
 
-        <!-- Responsive Settings Options -->
-        <div class="pt-4 pb-1 border-t border-gray-200">
-            <div class="px-4">
-                <div class="font-medium text-base text-gray-800">{{ Auth::user()->name }}</div>
-                <div class="font-medium text-sm text-gray-500">{{ Auth::user()->email }}</div>
+        <!-- Área de enlaces con scroll propio -->
+        <nav
+            :class="sidebarCollapsed ? 'lg:px-2' : ''"
+            class="flex-1 overflow-y-auto overscroll-contain sidebar-scroll px-3 py-4 space-y-6"
+        >
+            <!-- Principal -->
+            <div class="space-y-1">
+                <x-sidebar-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
+                    <x-slot name="icon">
+                        <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m2.25 12 8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
+                        </svg>
+                    </x-slot>
+                    {{ __('Dashboard') }}
+                </x-sidebar-link>
             </div>
 
-            <div class="mt-3 space-y-1">
-                <x-responsive-nav-link :href="route('profile.edit')">
+            <!-- Administración y Seguridad (con subniveles desplegables) -->
+            @canany(['users.view', 'roles.view'])
+                <div class="space-y-1.5">
+                    <p
+                        :class="{ 'lg:hidden': sidebarCollapsed }"
+                        class="px-3 text-xs font-semibold text-gray-400 uppercase tracking-wider"
+                    >
+                        {{ __('Administración') }}
+                    </p>
+                    <div
+                        x-cloak
+                        :class="sidebarCollapsed ? 'hidden lg:block mx-2 my-2 border-t border-gray-200' : 'hidden'"
+                        aria-hidden="true"
+                    ></div>
+
+                    <x-sidebar-group
+                        :label="__('Seguridad y Acceso')"
+                        :active="request()->routeIs('users.*', 'roles.*')"
+                    >
+                        <x-slot name="icon">
+                            <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
+                            </svg>
+                        </x-slot>
+
+                        @can('users.view')
+                            <x-sidebar-link
+                                :href="route('users.index')"
+                                :active="request()->routeIs('users.*')"
+                                :sublevel="true"
+                            >
+                                <x-slot name="icon">
+                                    <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
+                                    </svg>
+                                </x-slot>
+                                {{ __('Usuarios') }}
+                            </x-sidebar-link>
+                        @endcan
+
+                        @can('roles.view')
+                            <x-sidebar-link
+                                :href="route('roles.index')"
+                                :active="request()->routeIs('roles.*')"
+                                :sublevel="true"
+                            >
+                                <x-slot name="icon">
+                                    <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z" />
+                                    </svg>
+                                </x-slot>
+                                {{ __('Roles y Permisos') }}
+                            </x-sidebar-link>
+                        @endcan
+                    </x-sidebar-group>
+                </div>
+            @endcanany
+
+            <!-- Cuenta -->
+            <div class="space-y-1.5">
+                <p
+                    :class="{ 'lg:hidden': sidebarCollapsed }"
+                    class="px-3 text-xs font-semibold text-gray-400 uppercase tracking-wider"
+                >
+                    {{ __('Cuenta') }}
+                </p>
+                <div
+                    x-cloak
+                    :class="sidebarCollapsed ? 'hidden lg:block mx-2 my-2 border-t border-gray-200' : 'hidden'"
+                    aria-hidden="true"
+                ></div>
+
+                <x-sidebar-link :href="route('profile.edit')" :active="request()->routeIs('profile.*')">
+                    <x-slot name="icon">
+                        <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17.982 18.725A7.488 7.488 0 0 0 12 15.75a7.488 7.488 0 0 0-5.982 2.975m11.963 0a9 9 0 1 0-11.963 0m11.963 0A8.966 8.966 0 0 1 12 21a8.966 8.966 0 0 1-5.982-2.275M15 9.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                        </svg>
+                    </x-slot>
                     {{ __('Profile') }}
-                </x-responsive-nav-link>
-
-                <!-- Authentication -->
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-
-                    <x-responsive-nav-link :href="route('logout')"
-                            onclick="event.preventDefault();
-                                        this.closest('form').submit();">
-                        {{ __('Log Out') }}
-                    </x-responsive-nav-link>
-                </form>
+                </x-sidebar-link>
             </div>
+        </nav>
+
+        <!-- Pie compacto del menú lateral -->
+        <div
+            :class="sidebarCollapsed ? 'lg:justify-center lg:px-1' : ''"
+            class="shrink-0 px-4 py-3 border-t border-gray-100 bg-gray-50/50 flex items-center justify-between text-xs text-gray-400"
+        >
+            <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">&copy; {{ date('Y') }} {{ config('app.name', 'Laravel') }}</span>
+            <span
+                title="v{{ config('app.version') }}"
+                class="font-mono text-[11px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded truncate max-w-full"
+            >v{{ config('app.version') }}</span>
         </div>
     </div>
-</nav>
+</aside>

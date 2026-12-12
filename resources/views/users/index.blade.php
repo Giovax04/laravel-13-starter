@@ -1,7 +1,18 @@
 <x-app-layout>
+    <x-slot name="breadcrumbs">
+        <x-breadcrumbs :items="$search !== ''
+            ? [
+                ['label' => __('Usuarios'), 'href' => route('users.index')],
+                ['label' => __('Búsqueda: :term', ['term' => $search])],
+            ]
+            : [
+                ['label' => __('Usuarios')],
+            ]" />
+    </x-slot>
+
     <x-slot name="header">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+            <h2 class="font-semibold text-xl text-gray-900 leading-tight">
                 {{ __('Usuarios') }}
             </h2>
 
@@ -9,14 +20,18 @@
                 <x-primary-button
                     x-data=""
                     x-on:click.prevent="$dispatch('open-modal', 'create-user')"
+                    class="gap-2"
                 >
-                    {{ __('+ Nuevo usuario') }}
+                    <svg class="w-4 h-4 -ms-0.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                    <span>{{ __('Nuevo usuario') }}</span>
                 </x-primary-button>
             @endcan
         </div>
     </x-slot>
 
-    <div class="py-12"
+    <div class="py-6"
          x-data="{
              authUserId: @js(auth()->id()),
              editUser: {
@@ -50,23 +65,10 @@
                  $dispatch('open-modal', 'delete-user');
              }
          }">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-
-            <!-- Mensajes Flash -->
-            @if (session('success'))
-                <div class="rounded-md bg-green-50 border border-green-200 p-4 text-sm text-green-800">
-                    {{ session('success') }}
-                </div>
-            @endif
-
-            @if (session('error'))
-                <div class="rounded-md bg-red-50 border border-red-200 p-4 text-sm text-red-800">
-                    {{ session('error') }}
-                </div>
-            @endif
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             <!-- Buscador -->
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-6">
+            <div class="bg-white overflow-hidden shadow-xs border border-gray-200/80 rounded-xl p-5">
                 <form method="GET" action="{{ route('users.index') }}" class="flex flex-col sm:flex-row gap-3">
                     <div class="flex-1">
                         <x-text-input
@@ -78,14 +80,20 @@
                         />
                     </div>
                     <div class="flex gap-2">
-                        <x-primary-button type="submit">
-                            {{ __('Buscar') }}
+                        <x-primary-button type="submit" class="gap-1.5">
+                            <svg class="w-4 h-4 -ms-0.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                            </svg>
+                            <span>{{ __('Buscar') }}</span>
                         </x-primary-button>
 
                         @if ($search !== '')
                             <a href="{{ route('users.index') }}"
-                               class="inline-flex items-center px-4 py-2 bg-white border border-gray-300 rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest shadow-sm hover:bg-gray-50">
-                                {{ __('Limpiar') }}
+                               class="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-gray-300 rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest shadow-xs hover:bg-gray-50 transition">
+                                <svg class="w-4 h-4 -ms-0.5 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                                </svg>
+                                <span>{{ __('Limpiar') }}</span>
                             </a>
                         @endif
                     </div>
@@ -93,7 +101,7 @@
             </div>
 
             <!-- Tabla de Usuarios -->
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
+            <div class="bg-white overflow-hidden shadow-xs border border-gray-200/80 rounded-xl">
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-gray-200">
                         <thead class="bg-gray-50">
@@ -107,7 +115,7 @@
                         </thead>
                         <tbody class="bg-white divide-y divide-gray-200">
                         @forelse ($users as $user)
-                            <tr>
+                            <tr class="hover:bg-gray-50/60 transition-colors">
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <div class="text-sm font-medium text-gray-900">{{ $user->name }}</div>
                                     <div class="text-sm text-gray-500">{{ $user->email }}</div>
@@ -125,35 +133,48 @@
                                             {{ $user->status->label() }}
                                         </span>
                                 </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
+                                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                     @if (\App\Support\PrivilegeGuard::canManageUser(auth()->user(), $user))
-                                        @can('users.edit')
-                                            <button type="button"
-                                                    x-on:click="openEdit({
-                                                            id: {{ $user->id }},
-                                                            name: @js($user->name),
-                                                            username: @js($user->username),
-                                                            email: @js($user->email),
-                                                            status: @js($user->status->value),
-                                                            role: @js($user->getRoleNames()->first() ?? '')
-                                                        })"
-                                                    class="text-gray-700 hover:text-black underline">
-                                                Editar
-                                            </button>
-                                        @endcan
+                                        <div class="inline-flex items-center justify-end gap-1">
+                                            @can('users.edit')
+                                                <x-icon-button
+                                                    :label="__('Editar usuario')"
+                                                    action="openEdit"
+                                                    :payload="[
+                                                        'id' => $user->id,
+                                                        'name' => $user->name,
+                                                        'username' => $user->username,
+                                                        'email' => $user->email,
+                                                        'status' => $user->status->value,
+                                                        'role' => $user->getRoleNames()->first() ?? '',
+                                                    ]"
+                                                >
+                                                    <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" />
+                                                    </svg>
+                                                </x-icon-button>
+                                            @endcan
 
-                                        @can('users.delete')
-                                            @if (auth()->id() !== $user->id)
-                                                <button type="button"
-                                                        x-on:click="openDelete({
-                                                                id: {{ $user->id }},
-                                                                name: @js($user->name)
-                                                            })"
-                                                        class="text-red-600 hover:text-red-800 underline">
-                                                    Eliminar
-                                                </button>
-                                            @endif
-                                        @endcan
+                                            @can('users.delete')
+                                                @if (auth()->id() !== $user->id)
+                                                    <x-icon-button
+                                                        :label="__('Eliminar usuario')"
+                                                        variant="danger"
+                                                        action="openDelete"
+                                                        :payload="[
+                                                            'id' => $user->id,
+                                                            'name' => $user->name,
+                                                        ]"
+                                                    >
+                                                        <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                                                        </svg>
+                                                    </x-icon-button>
+                                                @endif
+                                            @endcan
+                                        </div>
+                                    @else
+                                        <span class="text-xs text-gray-300 select-none">&mdash;</span>
                                     @endif
                                 </td>
                             </tr>
