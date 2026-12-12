@@ -26,6 +26,7 @@
 
         <div
             x-data="{
+                sidebarReady: false,
                 sidebarOpen: false,
                 sidebarCollapsed: localStorage.getItem('sidebar_collapsed') === 'true',
                 toggleSidebar() {
@@ -33,6 +34,7 @@
                     localStorage.setItem('sidebar_collapsed', this.sidebarCollapsed);
                 }
             }"
+            x-init="requestAnimationFrame(() => { sidebarReady = true })"
             class="h-screen overflow-hidden flex flex-col bg-gray-50"
         >
             <!-- Barra Superior Fija (Topbar limpia en móvil y escritorio) -->

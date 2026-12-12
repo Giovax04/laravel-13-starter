@@ -223,8 +223,9 @@ docker compose exec laravel.test php artisan make:test ProductoCrudTest
    - En `index()`: escapa comodines del buscador con `$escapedSearch = addcslashes($search, '%_\\');`, filtra con `whereLike()` / `orWhereLike()` (para mantener compatibilidad insensible a mayúsculas en PostgreSQL mediante `ILIKE`, además de MySQL y SQLite, agrupando condiciones `orWhereLike` dentro de `$query->where(fn ($q) => ...)`) y carga relaciones con `with(...)` para evitar consultas N+1.
    - En `store()` y `update()`: si guardas en más de una tabla (ej. producto + imágenes o categorías), envuelve la operación en `DB::transaction(...)`.
    - En `destroy()`: envuelve `$producto->delete()` en `try / catch (QueryException)` para mostrar un mensaje amigable si existen registros hijos vinculados.
-7. **`resources/views/productos/index.blade.php`**: Extiende `<x-app-layout>`, incluye barra de búsqueda, tabla paginada, botones protegidos con `@can('productos.*')` y los **tres modales `<x-modal>`** (`create-producto`, `edit-producto` y `delete-producto`):
-   - **Seguridad XSS en Alpine.js:** dentro de `x-data` y `openEdit(...)` / `openDelete(...)`, pasa **siempre** valores dinámicos y `old()` mediante `@js(...)` (nunca interpoles `'{{ $valor }}'` ni `'{{ old(...) }}'` entre comillas simples), y muestra el nombre en el modal de borrado con `x-text` en lugar de `confirm()` nativo.
+7. **`resources/views/productos/index.blade.php`**: Extiende `<x-app-layout>`, define `<x-slot name="breadcrumbs">` con `<x-breadcrumbs :items="..." />`, incluye barra de búsqueda, tabla paginada con `<x-table-skeleton>` (`tableLoading`) y `<x-empty-state>`, botones de acción con icono `<x-icon-button>` protegidos con `@can('productos.*')` y los **tres modales `<x-modal>`** (`create-producto`, `edit-producto` y `delete-producto`):
+   - **Notificaciones y Estados de Carga:** no agregues alertas flash inline en la vista (`<x-toast />` en `layouts/app.blade.php` muestra automáticamente `session('success')` y `session('error')`), y utiliza `<x-primary-button>` / `<x-danger-button>` en formularios para heredar bloqueo anti-doble clic y spinner automático.
+   - **Seguridad XSS en Alpine.js y Blade Components:** dentro de `x-data`, pasa **siempre** valores dinámicos y `old()` mediante `@js(...)` (nunca interpoles `'{{ $valor }}'` entre comillas simples). Para botones de fila en la tabla, usa `<x-icon-button :label="..." action="openEdit" :payload="[...]">` (no coloques `@js(...)` crudo dentro de atributos de etiquetas `<x-*>`, ya que Blade no compila directivas dentro de tags de componentes), y muestra el nombre en el modal de borrado con `x-text` en lugar de `confirm()` nativo.
    - Usa `<input type="hidden" name="_modal" value="...">` para reabrir automáticamente el modal activo si falla la validación.
 8. **`lang/es/productos.php` y `tests/Feature/ProductoCrudTest.php`**:
    - Crea `lang/es/productos.php` para los mensajes flash (`trans('productos.created')`, etc.), igual que `lang/es/users.php` y `lang/es/roles.php`. No modifiques los archivos de `laravel-lang` (`auth.php`, `validation.php`, `passwords.php`, `pagination.php`), porque una actualización puede sobrescribirlos.
@@ -290,7 +291,7 @@ docker compose exec laravel.test php artisan make:test ProductoCrudTest
 
 4. **`resources/views/layouts/navigation.blade.php` y vista del módulo**:
 
-   - En `navigation.blade.php`, agrega el enlace `@can('productos.view')` tanto en el menú de escritorio (`<x-nav-link>`) como en el menú responsivo móvil (`<x-responsive-nav-link>`).
+   - En `navigation.blade.php`, registra el enlace dentro del `<aside>` lateral único usando `<x-sidebar-link>` (o como `:sublevel="true"` dentro de un `<x-sidebar-group>` de su dominio) protegido por `@can('productos.view')` — el mismo `<aside>` cubre escritorio, modo riel de iconos y *drawer* móvil.
    - Dentro de `resources/views/productos/index.blade.php`, envuelve el botón de exportación con su directiva `@can`:
 
      ```blade

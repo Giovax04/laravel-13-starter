@@ -15,16 +15,23 @@
 
 <!-- Menú Lateral Izquierdo (scroll independiente y modo riel de íconos al contraer) -->
 <aside
-    :class="[
-        sidebarOpen ? 'translate-x-0' : '-translate-x-full',
-        sidebarCollapsed ? 'w-64 lg:w-[4.5rem]' : 'w-64 lg:w-64'
-    ]"
-    class="fixed inset-y-0 left-0 z-40 bg-white border-r border-gray-200 flex flex-col shrink-0 overflow-hidden transition-all duration-200 ease-in-out lg:static lg:z-auto lg:translate-x-0"
+    :class="{
+        'translate-x-0': sidebarOpen,
+        '-translate-x-full': !sidebarOpen,
+        'lg:w-[4.5rem]': sidebarCollapsed,
+        'lg:w-64': !sidebarCollapsed,
+        'transition-all duration-200 ease-in-out': sidebarReady,
+    }"
+    class="-translate-x-full w-64 lg:w-64 fixed inset-y-0 left-0 z-40 bg-white border-r border-gray-200 flex flex-col shrink-0 overflow-hidden lg:static lg:z-auto lg:translate-x-0"
     aria-label="{{ __('Navegación principal') }}"
 >
     <div
-        :class="sidebarCollapsed ? 'w-64 lg:w-[4.5rem]' : 'w-64'"
-        class="flex-1 flex flex-col min-h-0 transition-all duration-200 ease-in-out"
+        :class="{
+            'lg:w-[4.5rem]': sidebarCollapsed,
+            'lg:w-64': !sidebarCollapsed,
+            'transition-all duration-200 ease-in-out': sidebarReady,
+        }"
+        class="w-64 lg:w-64 flex-1 flex flex-col min-h-0"
     >
         <!-- Encabezado del drawer en móvil -->
         <div class="flex items-center justify-between h-16 px-4 border-b border-gray-200 shrink-0 lg:hidden">
