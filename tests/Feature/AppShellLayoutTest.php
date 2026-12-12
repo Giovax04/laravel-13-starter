@@ -87,4 +87,32 @@ class AppShellLayoutTest extends TestCase
 
         $this->assertNotNull($otroUsuario->id);
     }
+
+    #[Test]
+    public function los_listados_incluyen_table_skeleton_spinners_de_carga_y_empty_state_contextual(): void
+    {
+        $admin = User::factory()->create([
+            'username' => 'adminux1',
+            'status' => UserStatus::Activo,
+        ]);
+        $admin->assignRole('Administrador');
+
+        $this->actingAs($admin)
+            ->get('/users?search=TerminoInexistente999')
+            ->assertOk()
+            ->assertSee('aria-label="Cargando registros..."', false)
+            ->assertSee('tableLoading', false)
+            ->assertSee('group-data-[loading=true]:inline-block', false)
+            ->assertSee('Sin resultados para tu búsqueda')
+            ->assertSee('Limpiar búsqueda');
+
+        $this->actingAs($admin)
+            ->get('/roles?search=RolInexistente999')
+            ->assertOk()
+            ->assertSee('aria-label="Cargando registros..."', false)
+            ->assertSee('tableLoading', false)
+            ->assertSee('group-data-[loading=true]:inline-block', false)
+            ->assertSee('Sin resultados para tu búsqueda')
+            ->assertSee('Limpiar búsqueda');
+    }
 }

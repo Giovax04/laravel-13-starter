@@ -33,6 +33,7 @@
 
     <div class="py-6"
          x-data="{
+             tableLoading: false,
              authUserId: @js(auth()->id()),
              editUser: {
                  id: @js(old('_modal') === 'edit-user' ? (string) old('user_id', '') : ''),
@@ -64,12 +65,13 @@
                  };
                  $dispatch('open-modal', 'delete-user');
              }
-         }">
+         }"
+         x-on:pageshow.window="tableLoading = false">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             <!-- Buscador -->
             <div class="bg-white overflow-hidden shadow-xs border border-gray-200/80 rounded-xl p-5">
-                <form method="GET" action="{{ route('users.index') }}" class="flex flex-col sm:flex-row gap-3">
+                <form method="GET" action="{{ route('users.index') }}" x-on:submit="tableLoading = true" class="flex flex-col sm:flex-row gap-3">
                     <div class="flex-1">
                         <x-text-input
                             type="text"
@@ -81,7 +83,7 @@
                     </div>
                     <div class="flex gap-2">
                         <x-primary-button type="submit" class="gap-1.5">
-                            <svg class="w-4 h-4 -ms-0.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                            <svg class="group-data-[loading=true]:hidden w-4 h-4 -ms-0.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                             </svg>
                             <span>{{ __('Buscar') }}</span>
@@ -89,6 +91,7 @@
 
                         @if ($search !== '')
                             <a href="{{ route('users.index') }}"
+                               x-on:click="tableLoading = true"
                                class="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-gray-300 rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest shadow-xs hover:bg-gray-50 transition">
                                 <svg class="w-4 h-4 -ms-0.5 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -113,7 +116,10 @@
                             <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
                         </tr>
                         </thead>
-                        <tbody class="bg-white divide-y divide-gray-200">
+
+                        <x-table-skeleton :rows="5" :cols="5" x-show="tableLoading" x-cloak />
+
+                        <tbody x-show="!tableLoading" class="bg-white divide-y divide-gray-200">
                         @forelse ($users as $user)
                             <tr class="hover:bg-gray-50/60 transition-colors">
                                 <td class="px-6 py-4 whitespace-nowrap">
@@ -180,8 +186,23 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="px-6 py-8 text-center text-sm text-gray-500">
-                                    No hay usuarios registrados.
+                                <td colspan="5">
+                                    <x-empty-state
+                                        :title="$search !== '' ? __('Sin resultados para tu búsqueda') : __('No hay usuarios registrados')"
+                                        :description="$search !== ''
+                                            ? __('No encontramos usuarios que coincidan con «:term». Intenta con otros términos.', ['term' => $search])
+                                            : __('Comienza registrando el primer usuario del sistema.')"
+                                    >
+                                        @if ($search !== '')
+                                            <x-slot name="action">
+                                                <a href="{{ route('users.index') }}"
+                                                   x-on:click="tableLoading = true"
+                                                   class="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-gray-300 rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest shadow-xs hover:bg-gray-50 transition">
+                                                    {{ __('Limpiar búsqueda') }}
+                                                </a>
+                                            </x-slot>
+                                        @endif
+                                    </x-empty-state>
                                 </td>
                             </tr>
                         @endforelse
@@ -190,7 +211,7 @@
                 </div>
 
                 @if ($users->hasPages())
-                    <div class="px-6 py-4 border-t border-gray-200">
+                    <div class="px-6 py-4 border-t border-gray-200" x-on:click="if ($event.target.closest('a')) tableLoading = true">
                         {{ $users->links() }}
                     </div>
                 @endif

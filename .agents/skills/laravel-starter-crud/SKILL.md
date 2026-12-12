@@ -29,19 +29,21 @@ Antes de generar o modificar un módulo, lee las **Secciones 7, 8 y 9** de `docs
    - En `destroy`: envuelve `$modelo->delete()` en `try / catch (QueryException)` devolviendo mensaje amigable si existen registros hijos vinculados.
    - Guarda los mensajes flash en `lang/es/<modulo>.php` (nunca edites archivos de `laravel-lang`).
 
-4. **Vista (`resources/views/<modulo>/index.blade.php`):**
+4. **Vista (`resources/views/<modulo>/index.blade.php`) — seguir skill `laravel-starter-ui`:**
    - Extiende `<x-app-layout>` y usa clases de **Tailwind CSS v4** (no crear `tailwind.config.js` ni `postcss.config.js`).
-   - Protege botones con `@can('modulo.create')`, `@can('modulo.edit')`, `@can('modulo.delete')`.
+   - Define `<x-slot name="breadcrumbs">` con `<x-breadcrumbs :items="..." />` (incluyendo enlace raíz al módulo cuando `$search !== ''`). No agregues alertas flash inline: el layout ya renderiza `<x-toast />` globalmente.
+   - Controla `tableLoading: false` en `x-data` (con `x-on:pageshow.window="tableLoading = false"`) para alternar `<x-table-skeleton :rows="5" :cols="N" x-show="tableLoading" x-cloak />` y `<tbody x-show="!tableLoading">` al buscar, limpiar o paginar, y usa `<x-empty-state>` dentro de `@empty`.
+   - Protege acciones con `@can('modulo.create')`, `@can('modulo.edit')`, `@can('modulo.delete')`. En la columna de acciones usa `<x-icon-button :label="..." action="openEdit" :payload="[...]">` (y `variant="danger"` para `openDelete`); **nunca** escribas `@js(...)` crudo dentro de atributos de etiquetas `<x-*>`.
    - Implementa los **3 modales `<x-modal>`**:
      - `create-<recurso>` y `edit-<recurso>` con `<input type="hidden" name="_modal" value="...">` para reapertura automática ante errores.
      - `delete-<recurso>` mostrando el nombre mediante `x-text` y `<x-danger-button>` (prohibido usar `onsubmit="return confirm(...)"`).
-   - Pasa todos los datos a Alpine (`x-data`, `openEdit`, `openDelete`) exclusivamente con `@js(...)`.
+   - En elementos HTML nativos (`x-data`), pasa valores dinámicos y `old()` exclusivamente con `@js(...)`.
 
 5. **Registro en el núcleo (4 puntos):**
    - `database/seeders/RoleAndPermissionSeeder.php`: añadir permisos `modulo.view`, `modulo.create`, `modulo.edit`, `modulo.delete` (y extras) en `PERMISSIONS`.
    - `config/permissions.php`: traducir el módulo en `modules` y acciones nuevas en `actions`.
    - `routes/web.php`: envolver en `Route::middleware('permission:modulo.view')` colocando rutas estáticas (ej. `/export`) **antes** de `/{parametro}`.
-   - `resources/views/layouts/navigation.blade.php`: agregar enlace `@can('modulo.view')` tanto en escritorio como en móvil.
+   - `resources/views/layouts/navigation.blade.php`: registrar el módulo dentro del `<aside>` lateral único usando `<x-sidebar-link>` (o agrupado dentro de un `<x-sidebar-group>` del dominio correspondiente) envuelto en `@can('modulo.view')`.
 
 6. **Verificación final:**
    - Crear `tests/Feature/<Modulo>CrudTest.php` con `RefreshDatabase`, nombres descriptivos en español y `#[Test]`.

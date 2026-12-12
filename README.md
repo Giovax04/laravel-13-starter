@@ -14,18 +14,23 @@ Plantilla base limpia y segura para aplicaciones web, comerciales y administrati
   - Regla estricta de subconjunto (`App\Support\PrivilegeGuard`): ningún usuario puede gestionar cuentas, asignar roles ni otorgar permisos superiores a los que él mismo posee.
   - Rol maestro `SuperAdmin` parametrizado desde `.env` (`config('auth.superadmin.*')`), oculto en listados y protegido contra edición, eliminación y auto-borrado. Nadie puede crear, renombrar ni asignar el rol `SuperAdmin` desde la interfaz.
   - Árbol de permisos agrupado dinámicamente por módulo con selección maestra en Alpine.js y traducciones en `config/permissions.php`.
+- **App Shell Empresarial y Experiencia de Usuario (`v1.1.0`):**
+  - Barra superior fija + barra lateral izquierda con **doble scroll independiente**, subniveles desplegables (`<x-sidebar-group>`), *drawer* móvil sin parpadeos y colapso en escritorio a **modo riel de iconos** (`lg:w-[4.5rem]`) persistente en `localStorage`.
+  - Migas de pan navegables en el área de contenido (`<x-breadcrumbs>`), notificaciones flotantes globales (`<x-toast />`), botones de acción con icono SVG y serialización segura anti-XSS (`<x-icon-button>`), bloqueo global anti-doble clic con spinners en formularios, `<x-table-skeleton>` reactivos en búsquedas/paginación y estados vacíos contextuales (`<x-empty-state>`).
 - **Gestión de Usuarios Segura y Transaccional:** operaciones de múltiples pasos envueltas en `DB::transaction`, borrado físico protegido ante llaves foráneas (`QueryException`, sugiriendo cambiar a estatus `Baja` cuando existen registros vinculados), e imposibilidad de cambiar el propio estatus/rol o auto-eliminarse desde Usuarios.
 - **Gestión de Perfil Segura:** `username` de solo lectura, confirmación obligatoria de `current_password` al modificar el correo electrónico propio y auto-eliminación de cuenta controlada por `AUTH_ALLOW_ACCOUNT_DELETION=false`.
-- **Versionado Centralizado:** número de versión único en `config('app.version')` (`APP_VERSION` en `.env`) reflejado automáticamente en el pie de página y documentado en [`CHANGELOG.md`](CHANGELOG.md).
+- **Optimizado para Agentes de IA (`.aiignore` + Skills):** reglas de arquitectura sincronizadas en `AGENTS.md` y `CLAUDE.md`, exclusión de indexación innecesaria en `.aiignore` y habilidades especializadas bajo demanda en `.agents/skills/` (`git-release-workflow`, `laravel-starter-ui` y `laravel-starter-crud`).
+- **Versionado Centralizado:** número de versión único en `config('app.version')` (`APP_VERSION` en `.env`) reflejado automáticamente en el pie de página y en el menú lateral, documentado en [`CHANGELOG.md`](CHANGELOG.md).
 - **Seeder Idempotente y Seguro:** `RoleAndPermissionSeeder` puede ejecutarse varias veces sin duplicar datos, no pisa la personalización del rol `Administrador`, nunca promueve a un usuario existente a `SuperAdmin` y valida la configuración del usuario maestro antes de tocar la base de datos.
 - **Localización en Español (`es` / `es_MX`):** Mensajes de validación, interfaz y datos de prueba en español.
-- **Suite de Pruebas Automatizadas:** Pruebas de seguridad y control de acceso en `tests/Feature/StarterKitSecurityTest.php`, más las pruebas de Breeze adaptadas (login dual, registro con `username`), con nombres en español y ejecución sobre SQLite en memoria.
+- **Suite de Pruebas Automatizadas:** Pruebas de seguridad (`StarterKitSecurityTest`), layout/UX (`AppShellLayoutTest`) y flujos de autenticación/perfil sobre SQLite en memoria.
 
 ## Variables de Entorno Clave
 
 | Variable                      | Valor por defecto       | Descripción                                                                                      |
 | ----------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------ |
-| `APP_VERSION`                 | `1.0.0`                 | Versión visible en el pie de página (`config('app.version')`)                                    |
+| `APP_VERSION`                 | `1.1.0`                 | Versión visible en el pie de página y menú lateral (`config('app.version')`)                     |
+| `FORWARD_HOST`                | `127.0.0.1`             | Interfaz de red de Docker para `laravel.test` (`0.0.0.0` en `.env` local permite probar en móvil por Wi-Fi) |
 | `AUTH_LOGIN_FIELD`            | `both`                  | Modo de acceso: `both` (correo o usuario), `email` o `username`                                  |
 | `AUTH_ALLOW_REGISTRATION`     | `false`                 | Habilita o deshabilita el registro público (`/register` responde `404` si está desactivado)      |
 | `AUTH_ALLOW_ACCOUNT_DELETION` | `false`                 | Habilita o deshabilita la auto-eliminación de cuenta en `/profile`                               |
@@ -213,9 +218,10 @@ docker compose exec laravel.test ./vendor/bin/pint
 - Si despliegas detrás de un proxy inverso, balanceador o Cloudflare, define `TRUSTED_PROXIES` en `.env` con las IPs/CIDR de tu proxy para que los limitadores por IP y las URLs HTTPS operen con la IP real del cliente.
 - Configurar el correo saliente (`MAIL_*`) y mantener activo un worker de colas (`php artisan queue:work` mediante Supervisor o systemd; en desarrollo `php artisan queue:listen`) para procesar los correos de recuperación (`ResetPasswordQueued`).
 - Ejecutar `php artisan config:cache`, `route:cache` y `view:cache` en el despliegue.
-- Nota sobre Docker: el archivo `compose.yaml` incluido está pensado para **desarrollo local** (con puertos enlazados a `127.0.0.1`).
+- Nota sobre Docker: el archivo `compose.yaml` incluido está pensado para **desarrollo local** (con puertos enlazados por defecto a `127.0.0.1`; usa `FORWARD_HOST=0.0.0.0` únicamente en tu `.env` local cuando necesites probar desde dispositivos móviles en tu misma red Wi-Fi).
 - Si cambias el costo de hash (`BCRYPT_ROUNDS`), ejecuta `php artisan cache:clear` para regenerar el hash de referencia del login.
 
-## Documentación Técnica
+## Documentación Técnica y Hoja de Ruta
 
-Consulta [`docs/GUIA_TECNICA.md`](docs/GUIA_TECNICA.md) para revisar la arquitectura interna, las decisiones de seguridad, la suite de pruebas y el paso a paso para agregar nuevos módulos CRUD y permisos personalizados.
+- [`docs/GUIA_TECNICA.md`](docs/GUIA_TECNICA.md): arquitectura interna, decisiones de seguridad, suite de pruebas y guía paso a paso para agregar nuevos módulos CRUD y permisos personalizados.
+- [`docs/FLUJO_Y_ROADMAP.md`](docs/FLUJO_Y_ROADMAP.md): flujo de trabajo Git (`feature/*` → `pruebas` → `main`), ciclo de versionado SemVer (`Beta` → `RC` → `Estable`), organización de Skills de IA y hoja de ruta evolutiva del sistema.
