@@ -1,0 +1,95 @@
+# Flujo de Trabajo, Versionado y Hoja de Ruta (Roadmap)
+
+Documento guía para la evolución ordenada de **`laravel-13-starter`** hacia un **Núcleo Empresarial Modular (Intranet / Sistema Administrativo / POS *Local-First* con Conector ERP Opcional)**.
+
+---
+
+## 1. Metodología de Gestión (Kanban por Hitos)
+
+Para mantener velocidad y orden sin burocracia innecesaria, el desarrollo se organiza por **Hitos (*Milestones*)** cortos en un tablero Kanban de 4 columnas (ej. GitHub Projects):
+
+1. **Por hacer:** Tareas definidas del hito actual.
+2. **En desarrollo:** Máximo **1 tarea activa** a la vez en su propia rama `feature/*`.
+3. **En pruebas:** Tarea integrada en la rama `pruebas` (`beta` / `rc`) validándose en conjunto.
+4. **Terminado:** Funcionalidad liberada y fusionada en `main` dentro de una versión estable.
+
+---
+
+## 2. Arquitectura de Ramas y Ciclo de Versiones
+
+```text
+main (Estable / Producción: v1.0.0 ───────────────────────────────────► v1.1.0)
+  ▲                                                                       │
+  │                                                             Pull Request final
+pruebas (Integración: ──────────► 1.1.0-beta.1 ──► 1.1.0-beta.2 ──► 1.1.0-rc.1)
+  ▲                      ▲                        ▲
+  │                      │                        │
+feature/tarea-1        feature/tarea-2          fix/ajuste-rc      (Trabajo diario)
+```
+
+### Reglas de oro por rama
+- **`feature/<nombre>` y `fix/<nombre>` (Alpha / Trabajo diario):**
+  - Siempre nacen desde `pruebas` (`git checkout pruebas && git checkout -b feature/<nombre>`).
+  - Nunca se programa directamente sobre `main` ni sobre `pruebas`.
+- **`pruebas` (Beta y Release Candidate):**
+  - **Etapa Beta (`X.Y.Z-beta.N`):** integración progresiva de las tareas del hito.
+  - **Etapa RC (`X.Y.Z-rc.N`):** hito funcionalmente completo. Se congelan las funciones nuevas y solo se permiten pruebas integrales y correcciones puntuales (`fix/*`).
+- **`main` (Estable):**
+  - Al aprobar el RC en `pruebas`, se fija la versión final `X.Y.Z` en `config/app.php` y `.env.example`, se documenta `CHANGELOG.md`, se abre **Pull Request de `pruebas` → `main`** y se genera el tag `vX.Y.Z`.
+
+### Checklist obligatorio antes de integrar una tarea (*Definition of Done*)
+```bash
+# Linux / macOS / WSL2 (con Laravel Sail)
+./vendor/bin/sail bin pint
+./vendor/bin/sail npm run build
+./vendor/bin/sail artisan test
+
+# Windows PowerShell (con Docker Compose)
+docker compose exec laravel.test ./vendor/bin/pint
+docker compose exec laravel.test npm run build
+docker compose exec laravel.test php artisan test
+```
+
+---
+
+## 3. Organización de Contexto para Agentes de IA
+
+Para optimizar precisión y consumo de tokens en IDEs (PhpStorm / JetBrains AI / Antigravity / Claude):
+
+- **`.aiignore`:** Excluye `/vendor/`, `/node_modules/`, `/storage/`, `/public/build/`, archivos `.env` y `*.lock` para que los agentes no indexen código de terceros ni artefactos compilados.
+- **`AGENTS.md` y `CLAUDE.md`:** Contienen únicamente las reglas globales permanentes del proyecto (deben mantenerse idénticos entre sí).
+- **`.agents/skills/` (Carga bajo demanda):**
+  - `git-release-workflow`: Flujo de ramas, checklist de calidad y versionado Beta/RC/Estable.
+  - `laravel-starter-ui` *(en `v1.1.0`)*: Sistema de diseño `App Shell` con sidebar colapsable, subniveles, doble scroll independiente, breadcrumbs, toasts, loadings, skeletons, empty states e íconos en acciones.
+  - `laravel-starter-crud`: Estándar de construcción de módulos CRUD seguros (`PrivilegeGuard`, `whereLike`, transacciones y modales).
+
+---
+
+## 4. Hoja de Ruta Evolutiva (Roadmap)
+
+### `v1.0.0` — Base de Seguridad y Autenticación *(Completado)*
+- Login dual (`email` / `username`) anti-enumeración, control de estatus en 3 capas (`Activo`, `Baja`, `Bloqueado`), roles/permisos dinámicos con `PrivilegeGuard`, Tailwind CSS v4 y compatibilidad SQLite / MySQL / PostgreSQL.
+
+### `v1.1.0` — App Shell Empresarial, UX y Skills IA *(En curso)*
+1. **`feature/dx-aiignore-y-skills`:** Configuración de `.aiignore`, documentación de flujo/roadmap y skill `git-release-workflow`.
+2. **`feature/ui-shell-sidebar`:** Nuevo layout estilo panel empresarial (inspirado en Mercado Pago Gestión) con **Topbar fija**, **Sidebar izquierdo colapsable con scroll independiente y subniveles desplegables**, `<x-breadcrumbs>` y notificaciones `<x-toast>` globales.
+3. **`feature/ui-crud-acciones-y-loadings`:** Componentes `<x-table-skeleton>` (para búsquedas/paginación), `<x-empty-state>`, bloqueo anti-doble clic con spinner en formularios, botones de acción con íconos SVG en **Usuarios**, **Roles** y **Perfil**, y creación/actualización de las skills `laravel-starter-ui` y `laravel-starter-crud`.
+
+### `v1.2.0` — Núcleo Organizacional Común y Motor de Módulos Activables
+Base compartida para cualquier giro (Intranet corporativa, PyME comercial o interfaz satélite de ERP):
+1. **`feature/empresa-y-modulos`:** Tabla `companies` y panel de activación de módulos (`hr`, `commercial`, `treasury`, `erp_sync`) con middleware `module:<clave>`.
+2. **`feature/sucursales`:** Tabla `branches`, relación `branch_user`, middleware de contexto y selector rápido de sucursal en Topbar.
+3. **`feature/departamentos`:** Catálogo de áreas/departamentos organizacionales.
+4. **`feature/empleados`:** Expediente base (`employees`) con puesto, fecha de ingreso (`hire_date`), jefe directo (`manager_id`) y vínculo opcional (`nullable`) con `users`.
+
+### `v1.3.0` — Suite Intranet y Capital Humano (`module:hr`)
+- Saldos de vacaciones por antigüedad (`vacation_balances`), solicitudes de vacaciones/permisos (`leave_requests`), motor polimórfico de aprobaciones (`approval_requests`) y comunicados internos.
+
+### `v1.4.0` — Suite Comercial, Catálogo y POS (`module:commercial`)
+- Catálogo de artículos/servicios con impuestos desglosados y soporte `allow_negative_stock`, listas de precios, Kardex inmutable (`inventory_movements`), clientes/fiados, retornables satélite (`customer_returnables`) y punto de venta ágil.
+
+### `v1.5.0` — Suite Tesorería, Compras y Gastos (`module:treasury`)
+- Cuentas financieras (`cash`, `bank`, `terminal`, `route`), apertura/arqueo/cierre de turnos (`account_shifts`), libro mayor (`treasury_movements`), compras a proveedores y gastos/viáticos.
+
+### `v1.6.0` — Conector Empresarial ERP Opcional (`module:erp_sync`)
+- Patrón *Transactional Outbox* (`erp_outbox`), interfaz `ErpConnectorInterface` (`NullErpConnector` por defecto + drivers como `IntelisisConnector` / `OdooConnector`), tabla `erp_mappings` y monitor de sincronización e idempotencia.

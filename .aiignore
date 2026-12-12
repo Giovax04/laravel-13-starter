@@ -1,0 +1,43 @@
+# ==============================================================================
+# Exclusiones para Asistentes y Agentes de IA (PhpStorm / JetBrains AI / ACP)
+# Evita consumo innecesario de tokens y protege archivos sensibles del entorno.
+# ==============================================================================
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+/auth.json
+/storage/*.key
+
+# Dependencias externas (PHP y Node.js)
+/vendor/
+/node_modules/
+
+# Archivos lock voluminosos y logs
+composer.lock
+package-lock.json
+*.log
+
+# Compilados de frontend, caché y almacenamiento en tiempo de ejecución
+/public/build/
+/public/hot
+/public/fonts-manifest.dev.json
+/public/storage
+/storage/
+/bootstrap/cache/
+/.phpunit.cache/
+.phpunit.result.cache
+
+# Configuraciones locales de IDE y carpetas efímeras de agentes externos
+/.idea/
+/.vscode/
+/.cursor/
+/.codex/
+/.nova/
+/.zed/
+/skills/
+_ide_helper.php
+.phpactor.json
+.DS_Store
+Thumbs.db
