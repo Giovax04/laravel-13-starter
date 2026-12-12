@@ -60,7 +60,7 @@ Para optimizar precisión y consumo de tokens en IDEs (PhpStorm / JetBrains AI /
 - **`AGENTS.md` y `CLAUDE.md`:** Contienen únicamente las reglas globales permanentes del proyecto (deben mantenerse idénticos entre sí).
 - **`.agents/skills/` (Carga bajo demanda):**
   - `git-release-workflow`: Flujo de ramas, checklist de calidad y versionado Beta/RC/Estable.
-  - `laravel-starter-ui` *(en `v1.1.0`)*: Sistema de diseño `App Shell` con sidebar colapsable, subniveles, doble scroll independiente, breadcrumbs, toasts, loadings, skeletons, empty states e íconos en acciones.
+  - `laravel-starter-ui`: Sistema de diseño `App Shell` con sidebar colapsable, subniveles, doble scroll independiente, breadcrumbs, toasts, loadings, skeletons, empty states e íconos en acciones.
   - `laravel-starter-crud`: Estándar de construcción de módulos CRUD seguros (`PrivilegeGuard`, `whereLike`, transacciones y modales).
 
 ---
@@ -70,7 +70,7 @@ Para optimizar precisión y consumo de tokens en IDEs (PhpStorm / JetBrains AI /
 ### `v1.0.0` — Base de Seguridad y Autenticación *(Completado)*
 - Login dual (`email` / `username`) anti-enumeración, control de estatus en 3 capas (`Activo`, `Baja`, `Bloqueado`), roles/permisos dinámicos con `PrivilegeGuard`, Tailwind CSS v4 y compatibilidad SQLite / MySQL / PostgreSQL.
 
-### `v1.1.0` — App Shell Empresarial, UX y Skills IA *(En curso)*
+### `v1.1.0` — App Shell Empresarial, UX y Skills IA *(Completado)*
 1. **`feature/dx-aiignore-y-skills`:** Configuración de `.aiignore`, documentación de flujo/roadmap y skill `git-release-workflow`.
 2. **`feature/ui-shell-sidebar`:** Nuevo layout estilo panel empresarial (inspirado en Mercado Pago Gestión) con **Topbar fija**, **Sidebar izquierdo colapsable con scroll independiente y subniveles desplegables**, `<x-breadcrumbs>` y notificaciones `<x-toast>` globales.
 3. **`feature/ui-crud-acciones-y-loadings`:** Componentes `<x-table-skeleton>` (para búsquedas/paginación), `<x-empty-state>`, bloqueo anti-doble clic con spinner en formularios, botones de acción con íconos SVG en **Usuarios**, **Roles** y **Perfil**, y creación/actualización de las skills `laravel-starter-ui` y `laravel-starter-crud`.
