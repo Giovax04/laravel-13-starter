@@ -7,6 +7,7 @@ return [
         'companies' => 'Empresas y Módulos',
         'branches' => 'Sucursales',
         'departments' => 'Departamentos',
+        'employees' => 'Empleados y Aspirantes',
     ],
 
     'actions' => [
