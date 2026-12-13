@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
@@ -44,6 +45,25 @@ Route::middleware('auth')->group(function () {
         Route::delete('/roles/{role}', [RoleController::class, 'destroy'])
             ->middleware('permission:roles.delete')
             ->name('roles.destroy');
+    });
+
+    // Módulo de Empresas y Módulos Activables
+    Route::middleware('permission:companies.view')->group(function () {
+        Route::get('/companies', [CompanyController::class, 'index'])->name('companies.index');
+        Route::post('/companies', [CompanyController::class, 'store'])
+            ->middleware('permission:companies.create')
+            ->name('companies.store');
+        Route::get('/companies/{company}/edit', [CompanyController::class, 'edit'])
+            ->name('companies.edit');
+        Route::put('/companies/{company}', [CompanyController::class, 'update'])
+            ->middleware('permission:companies.edit')
+            ->name('companies.update');
+        Route::put('/companies/{company}/modules', [CompanyController::class, 'updateModules'])
+            ->middleware('permission:companies.modules')
+            ->name('companies.modules.update');
+        Route::delete('/companies/{company}', [CompanyController::class, 'destroy'])
+            ->middleware('permission:companies.delete')
+            ->name('companies.destroy');
     });
 });
 
