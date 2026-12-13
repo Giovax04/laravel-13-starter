@@ -6,7 +6,7 @@
     @if ($loading) data-loading="true" disabled @endif
     {{ $attributes->merge([
         'type' => 'submit',
-        'class' => 'group inline-flex items-center justify-center px-4 py-2 bg-red-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-red-500 active:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 disabled:opacity-70 disabled:cursor-not-allowed data-[loading=true]:opacity-75 data-[loading=true]:cursor-wait transition ease-in-out duration-150',
+        'class' => 'group inline-flex items-center justify-center px-4 py-2 bg-red-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-red-500 active:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 disabled:opacity-70 disabled:cursor-not-allowed data-[loading=true]:opacity-75 data-[loading=true]:cursor-wait transition ease-in-out duration-150',
     ]) }}
 >
     <svg

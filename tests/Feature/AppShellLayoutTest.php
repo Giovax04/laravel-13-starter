@@ -115,4 +115,27 @@ class AppShellLayoutTest extends TestCase
             ->assertSee('Sin resultados para tu búsqueda')
             ->assertSee('Limpiar búsqueda');
     }
+
+    #[Test]
+    public function los_layouts_incluyen_inicializacion_sin_parpadeo_y_selector_de_modo_oscuro(): void
+    {
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee("localStorage.getItem('theme')", false)
+            ->assertSee('Cambiar a modo oscuro')
+            ->assertSee('dark:bg-gray-950', false);
+
+        $usuario = User::factory()->create([
+            'username' => 'operdark1',
+            'status' => UserStatus::Activo,
+        ]);
+
+        $this->actingAs($usuario)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSee("localStorage.getItem('theme')", false)
+            ->assertSee('Cambiar a modo oscuro')
+            ->assertSee('theme-changed', false)
+            ->assertSee('dark:bg-gray-900', false);
+    }
 }

@@ -30,7 +30,7 @@ Antes de generar o modificar un módulo, lee las **Secciones 7, 8 y 9** de `docs
    - Guarda los mensajes flash en `lang/es/<modulo>.php` (nunca edites archivos de `laravel-lang`).
 
 4. **Vista (`resources/views/<modulo>/index.blade.php`) — seguir skill `laravel-starter-ui`:**
-   - Extiende `<x-app-layout>` y usa clases de **Tailwind CSS v4** (no crear `tailwind.config.js` ni `postcss.config.js`).
+   - Extiende `<x-app-layout>` y usa clases de **Tailwind CSS v4** con soporte completo de **Modo Oscuro** (`dark:*`, tarjetas `bg-white dark:bg-gray-900`, bordes `dark:border-gray-800`, textos `dark:text-gray-100`; no crear `tailwind.config.js` ni `postcss.config.js`).
    - Define `<x-slot name="breadcrumbs">` con `<x-breadcrumbs :items="..." />` (incluyendo enlace raíz al módulo cuando `$search !== ''`). No agregues alertas flash inline: el layout ya renderiza `<x-toast />` globalmente.
    - Controla `tableLoading: false` en `x-data` (con `x-on:pageshow.window="tableLoading = false"`) para alternar `<x-table-skeleton :rows="5" :cols="N" x-show="tableLoading" x-cloak />` y `<tbody x-show="!tableLoading">` al buscar, limpiar o paginar, y usa `<x-empty-state>` dentro de `@empty`.
    - Protege acciones con `@can('modulo.create')`, `@can('modulo.edit')`, `@can('modulo.delete')`. En la columna de acciones usa `<x-icon-button :label="..." action="openEdit" :payload="[...]">` (y `variant="danger"` para `openDelete`); **nunca** escribas `@js(...)` crudo dentro de atributos de etiquetas `<x-*>`.
