@@ -2,8 +2,11 @@
 
 namespace App\Providers;
 
+use App\Enums\SystemModule;
+use App\Models\Company;
 use App\Support\PrivilegeGuard;
 use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -42,6 +45,10 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::before(function ($user, string $ability): ?bool {
             return $user->hasRole(PrivilegeGuard::SUPERADMIN_ROLE) ? true : null;
+        });
+
+        Blade::if('module', static function (SystemModule|string $module): bool {
+            return Company::isModuleActive($module);
         });
     }
 }

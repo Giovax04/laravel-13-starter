@@ -42,6 +42,13 @@ class RoleAndPermissionSeeder extends Seeder
         'roles.create',
         'roles.edit',
         'roles.delete',
+
+        // Empresas y Módulos
+        'companies.view',
+        'companies.create',
+        'companies.edit',
+        'companies.delete',
+        'companies.modules',
     ];
 
     public function run(): void
