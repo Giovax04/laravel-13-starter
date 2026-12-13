@@ -6,6 +6,7 @@ return [
         'roles' => 'Roles y Permisos',
         'companies' => 'Empresas y Módulos',
         'branches' => 'Sucursales',
+        'departments' => 'Departamentos',
     ],
 
     'actions' => [

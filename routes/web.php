@@ -3,6 +3,7 @@
 use App\Http\Controllers\BranchContextController;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CompanyController;
+use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
@@ -84,6 +85,20 @@ Route::middleware('auth')->group(function () {
         Route::delete('/branches/{branch}', [BranchController::class, 'destroy'])
             ->middleware('permission:branches.delete')
             ->name('branches.destroy');
+    });
+
+    // Módulo de Departamentos
+    Route::middleware('permission:departments.view')->group(function () {
+        Route::get('/departments', [DepartmentController::class, 'index'])->name('departments.index');
+        Route::post('/departments', [DepartmentController::class, 'store'])
+            ->middleware('permission:departments.create')
+            ->name('departments.store');
+        Route::put('/departments/{department}', [DepartmentController::class, 'update'])
+            ->middleware('permission:departments.edit')
+            ->name('departments.update');
+        Route::delete('/departments/{department}', [DepartmentController::class, 'destroy'])
+            ->middleware('permission:departments.delete')
+            ->name('departments.destroy');
     });
 });
 

@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
             RoleAndPermissionSeeder::class,
             CompanySeeder::class,
             BranchSeeder::class,
+            DepartmentSeeder::class,
         ]);
     }
 }
