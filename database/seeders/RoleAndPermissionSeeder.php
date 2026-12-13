@@ -67,6 +67,12 @@ class RoleAndPermissionSeeder extends Seeder
         'employees.create',
         'employees.edit',
         'employees.delete',
+
+        // Bandeja y Motor de Aprobaciones (module:hr)
+        'approvals.view',
+        'approvals.create',
+        'approvals.approve',
+        'approvals.cancel',
     ];
 
     public function run(): void
