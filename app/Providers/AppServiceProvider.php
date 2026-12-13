@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Enums\SystemModule;
 use App\Models\Company;
+use App\Support\BranchContext;
 use App\Support\PrivilegeGuard;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Blade;
@@ -18,7 +19,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(BranchContext::class);
     }
 
     /**

@@ -5,6 +5,7 @@ return [
         'users' => 'Usuarios',
         'roles' => 'Roles y Permisos',
         'companies' => 'Empresas y Módulos',
+        'branches' => 'Sucursales',
     ],
 
     'actions' => [

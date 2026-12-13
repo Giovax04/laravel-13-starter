@@ -79,8 +79,10 @@
                         </button>
                     </div>
 
-                    <!-- Derecha: Acciones contextuales (futuro selector de sucursal) + Modo oscuro + Perfil -->
+                    <!-- Derecha: Selector híbrido de sucursal + Acciones contextuales + Modo oscuro + Perfil -->
                     <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                        <x-branch-switcher />
+
                         @isset($topbarActions)
                             <div class="flex items-center gap-2">
                                 {{ $topbarActions }}

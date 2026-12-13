@@ -48,6 +48,17 @@ class StoreUserRequest extends FormRequest
                     }
                 },
             ],
+            'branches' => [
+                'nullable',
+                'array',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (is_array($value) && ! PrivilegeGuard::canAssignBranches($this->user(), $value)) {
+                        $fail('No puedes asignar sucursales a las que tú mismo no tienes acceso.');
+                    }
+                },
+            ],
+            'branches.*' => ['integer', Rule::exists('branches', 'id')],
+            'default_branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')],
         ];
     }
 
