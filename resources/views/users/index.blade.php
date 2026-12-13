@@ -31,17 +31,25 @@
         </div>
     </x-slot>
 
+    @php
+        $branchesByCompany = $availableBranches->groupBy('company_id');
+    @endphp
+
     <div class="py-6"
          x-data="{
              tableLoading: false,
              authUserId: @js(auth()->id()),
+             createBranches: @js(old('_modal') === 'create-user' ? array_values(array_map('strval', (array) old('branches', []))) : []),
+             createDefaultBranch: @js(old('_modal') === 'create-user' ? (string) old('default_branch_id', '') : ''),
              editUser: {
                  id: @js(old('_modal') === 'edit-user' ? (string) old('user_id', '') : ''),
                  name: @js(old('_modal') === 'edit-user' ? (string) old('name', '') : ''),
                  username: @js(old('_modal') === 'edit-user' ? (string) old('username', '') : ''),
                  email: @js(old('_modal') === 'edit-user' ? (string) old('email', '') : ''),
                  status: @js(old('_modal') === 'edit-user' ? (string) old('status', 'activo') : 'activo'),
-                 role: @js(old('_modal') === 'edit-user' ? (string) old('role', '') : '')
+                 role: @js(old('_modal') === 'edit-user' ? (string) old('role', '') : ''),
+                 branches: @js(old('_modal') === 'edit-user' ? array_values(array_map('strval', (array) old('branches', []))) : []),
+                 default_branch_id: @js(old('_modal') === 'edit-user' ? (string) old('default_branch_id', '') : '')
              },
              openEdit(user) {
                  this.editUser = {
@@ -50,7 +58,9 @@
                      username: user.username,
                      email: user.email,
                      status: user.status,
-                     role: user.role
+                     role: user.role,
+                     branches: Array.isArray(user.branches) ? user.branches.map(String) : [],
+                     default_branch_id: user.default_branch_id ? String(user.default_branch_id) : ''
                  };
                  $dispatch('open-modal', 'edit-user');
              },
@@ -112,15 +122,19 @@
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Usuario</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Clave</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Rol</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Sucursales</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Estatus</th>
                             <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Acciones</th>
                         </tr>
                         </thead>
 
-                        <x-table-skeleton :rows="5" :cols="5" x-show="tableLoading" x-cloak />
+                        <x-table-skeleton :rows="5" :cols="6" x-show="tableLoading" x-cloak />
 
                         <tbody x-show="!tableLoading" class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-800">
                         @forelse ($users as $user)
+                            @php
+                                $defaultBranch = $user->branches->first(fn ($b) => (bool) $b->pivot?->is_default) ?? $user->branches->first();
+                            @endphp
                             <tr class="hover:bg-gray-50/60 dark:hover:bg-gray-800/50 transition-colors">
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <div class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ $user->name }}</div>
@@ -133,6 +147,22 @@
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200">
                                             {{ $user->getRoleNames()->first() ?? 'Sin rol' }}
                                         </span>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    @if ($defaultBranch)
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                                                {{ $defaultBranch->name }}
+                                            </span>
+                                            @if ($user->branches->count() > 1)
+                                                <span class="text-xs font-medium text-gray-500 dark:text-gray-400">
+                                                    +{{ $user->branches->count() - 1 }}
+                                                </span>
+                                            @endif
+                                        </div>
+                                    @else
+                                        <span class="text-xs text-gray-400 dark:text-gray-500">{{ __('Sin asignar') }}</span>
+                                    @endif
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $user->status->badgeColor() }}">
@@ -153,6 +183,8 @@
                                                         'email' => $user->email,
                                                         'status' => $user->status->value,
                                                         'role' => $user->getRoleNames()->first() ?? '',
+                                                        'branches' => $user->branches->pluck('id')->values()->all(),
+                                                        'default_branch_id' => $defaultBranch?->id,
                                                     ]"
                                                 >
                                                     <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
@@ -186,7 +218,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5">
+                                <td colspan="6">
                                     <x-empty-state
                                         :title="$search !== '' ? __('Sin resultados para tu búsqueda') : __('No hay usuarios registrados')"
                                         :description="$search !== ''
@@ -312,6 +344,20 @@
                             <x-input-label for="create_password_confirmation" :value="__('Confirmar contraseña')" />
                             <x-text-input id="create_password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" class="mt-1 block w-full" required />
                         </div>
+
+                        <!-- Sucursales permitidas agrupadas por empresa -->
+                        @if ($availableBranches->isNotEmpty())
+                            <div class="sm:col-span-2 pt-2">
+                                @include('users.partials.branch-tree', [
+                                    'branchesByCompany' => $branchesByCompany,
+                                    'branchesVar' => 'createBranches',
+                                    'defaultVar' => 'createDefaultBranch',
+                                ])
+                                @if (old('_modal') === 'create-user')
+                                    <x-input-error :messages="$errors->get('branches')" class="mt-2" />
+                                @endif
+                            </div>
+                        @endif
                     </div>
 
                     <div class="mt-6 flex justify-end gap-3">
@@ -334,6 +380,7 @@
                     @method('PUT')
                     <input type="hidden" name="_modal" value="edit-user">
                     <input type="hidden" name="user_id" x-model="editUser.id">
+                    <input type="hidden" name="_sync_branches" value="1">
 
                     <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
                         {{ __('Editar Usuario') }}
@@ -424,6 +471,20 @@
                             <x-input-label for="edit_password_confirmation" :value="__('Confirmar contraseña')" />
                             <x-text-input id="edit_password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" class="mt-1 block w-full" />
                         </div>
+
+                        <!-- Sucursales permitidas agrupadas por empresa -->
+                        @if ($availableBranches->isNotEmpty())
+                            <div class="sm:col-span-2 pt-2">
+                                @include('users.partials.branch-tree', [
+                                    'branchesByCompany' => $branchesByCompany,
+                                    'branchesVar' => 'editUser.branches',
+                                    'defaultVar' => 'editUser.default_branch_id',
+                                ])
+                                @if (old('_modal') === 'edit-user')
+                                    <x-input-error :messages="$errors->get('branches')" class="mt-2" />
+                                @endif
+                            </div>
+                        @endif
                     </div>
 
                     <div class="mt-6 flex justify-end gap-3">

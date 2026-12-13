@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Enums\UserStatus;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
+use App\Models\Branch;
 use App\Models\User;
+use App\Support\BranchContext;
 use App\Support\PrivilegeGuard;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -28,7 +30,7 @@ class UserController extends Controller
 
         $users = User::query()
             ->withoutRole(PrivilegeGuard::SUPERADMIN_ROLE)
-            ->with(['roles.permissions', 'permissions'])
+            ->with(['roles.permissions', 'permissions', 'branches.company'])
             ->when($search !== '', function ($query) use ($escapedSearch) {
                 $query->where(function ($q) use ($escapedSearch) {
                     $q->whereLike('name', "%{$escapedSearch}%")
@@ -49,7 +51,11 @@ class UserController extends Controller
 
         $statuses = UserStatus::cases();
 
-        return view('users.index', compact('users', 'roles', 'statuses', 'search'));
+        $availableBranches = PrivilegeGuard::canAssignAnyBranch($actor)
+            ? Branch::query()->with('company')->orderBy('company_id')->orderByDesc('is_main')->orderBy('name')->get()
+            : $actor->branches()->with('company')->orderBy('branches.company_id')->orderByDesc('branches.is_main')->orderBy('branches.name')->get();
+
+        return view('users.index', compact('users', 'roles', 'statuses', 'availableBranches', 'search'));
     }
 
     public function store(StoreUserRequest $request): RedirectResponse
@@ -67,6 +73,11 @@ class UserController extends Controller
 
             $user->forceFill(['email_verified_at' => now()])->save();
             $user->assignRole($validated['role']);
+
+            if (! empty($validated['branches']) && is_array($validated['branches'])) {
+                $defaultId = isset($validated['default_branch_id']) ? (int) $validated['default_branch_id'] : null;
+                $user->branches()->sync($this->buildBranchSyncPayload($validated['branches'], $defaultId));
+            }
         });
 
         return redirect()
@@ -74,7 +85,7 @@ class UserController extends Controller
             ->with('success', trans('users.created'));
     }
 
-    public function update(UpdateUserRequest $request, User $user): RedirectResponse
+    public function update(UpdateUserRequest $request, User $user, BranchContext $branchContext): RedirectResponse
     {
         abort_unless(PrivilegeGuard::canManageUser($request->user(), $user), 403);
 
@@ -91,13 +102,44 @@ class UserController extends Controller
             $data['password'] = Hash::make($validated['password']);
         }
 
-        DB::transaction(function () use ($user, $data, $validated): void {
+        $shouldSyncBranches = $request->boolean('_sync_branches') || array_key_exists('branches', $validated);
+
+        DB::transaction(function () use ($request, $user, $data, $validated, $shouldSyncBranches): void {
             $user->update($data);
             $user->syncRoles([$validated['role']]);
+
+            if ($shouldSyncBranches) {
+                $actor = $request->user();
+                /** @var list<int|string> $selectedBranches */
+                $selectedBranches = is_array($validated['branches'] ?? null) ? $validated['branches'] : [];
+                $defaultId = isset($validated['default_branch_id']) ? (int) $validated['default_branch_id'] : null;
+
+                if (! PrivilegeGuard::canAssignAnyBranch($actor)) {
+                    $actorBranchIds = $actor->branches()->pluck('branches.id')->map(static fn ($id): int => (int) $id)->all();
+                    $preservedOutsideScope = $user->branches()
+                        ->whereNotIn('branches.id', $actorBranchIds)
+                        ->pluck('branches.id')
+                        ->map(static fn ($id): int => (int) $id)
+                        ->all();
+
+                    $selectedBranches = array_values(array_unique([
+                        ...array_map('intval', $selectedBranches),
+                        ...$preservedOutsideScope,
+                    ]));
+                }
+
+                $user->branches()->sync($this->buildBranchSyncPayload($selectedBranches, $defaultId));
+            }
         });
 
-        if ($request->user()->is($user) && array_key_exists('password', $data)) {
-            Auth::setUser($user->fresh());
+        if ($request->user()->is($user)) {
+            if (array_key_exists('password', $data)) {
+                Auth::setUser($user->fresh());
+            }
+
+            if ($shouldSyncBranches) {
+                $branchContext->reset();
+            }
         }
 
         return redirect()
@@ -126,5 +168,31 @@ class UserController extends Controller
         return redirect()
             ->route('users.index')
             ->with('success', trans('users.deleted'));
+    }
+
+    /**
+     * Construye el arreglo pivote para sincronizar sucursales marcando una única predeterminada.
+     *
+     * @param  list<int|string>  $branchIds
+     * @return array<int, array{is_default: bool}>
+     */
+    private function buildBranchSyncPayload(array $branchIds, ?int $defaultBranchId): array
+    {
+        $uniqueIds = array_values(array_unique(array_map('intval', $branchIds)));
+
+        if ($uniqueIds === []) {
+            return [];
+        }
+
+        $effectiveDefault = ($defaultBranchId !== null && in_array($defaultBranchId, $uniqueIds, true))
+            ? $defaultBranchId
+            : $uniqueIds[0];
+
+        $sync = [];
+        foreach ($uniqueIds as $id) {
+            $sync[$id] = ['is_default' => $id === $effectiveDefault];
+        }
+
+        return $sync;
     }
 }

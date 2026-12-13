@@ -113,4 +113,34 @@ final class PrivilegeGuard
             ->values()
             ->all();
     }
+
+    /**
+     * Determina si el actor puede administrar asignaciones sobre todas las sucursales.
+     */
+    public static function canAssignAnyBranch(User $actor): bool
+    {
+        return $actor->hasRole(self::SUPERADMIN_ROLE) || $actor->can('branches.edit');
+    }
+
+    /**
+     * Valida que el actor solo asigne sucursales dentro de su alcance permitido.
+     *
+     * @param  iterable<int, int|string>  $branchIds
+     */
+    public static function canAssignBranches(User $actor, iterable $branchIds): bool
+    {
+        if (self::canAssignAnyBranch($actor)) {
+            return true;
+        }
+
+        $allowed = $actor->branches()
+            ->pluck('branches.id')
+            ->map(static fn (mixed $id): int => (int) $id);
+
+        $requested = collect($branchIds)
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->unique();
+
+        return $requested->diff($allowed)->isEmpty();
+    }
 }

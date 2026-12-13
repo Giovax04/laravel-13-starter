@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureModuleIsEnabled;
 use App\Http\Middleware\EnsureRegistrationIsEnabled;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\ResolveBranchContext;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             AuthenticateSession::class,
             EnsureUserIsActive::class,
+            ResolveBranchContext::class,
         ]);
 
         $middleware->alias([
