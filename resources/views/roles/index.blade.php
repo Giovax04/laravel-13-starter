@@ -12,7 +12,7 @@
 
     <x-slot name="header">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <h2 class="font-semibold text-xl text-gray-900 leading-tight">
+            <h2 class="font-semibold text-xl text-gray-900 dark:text-gray-100 leading-tight">
                 {{ __('Roles y Permisos') }}
             </h2>
 
@@ -64,7 +64,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             <!-- Buscador -->
-            <div class="bg-white overflow-hidden shadow-xs border border-gray-200/80 rounded-xl p-5">
+            <div class="bg-white dark:bg-gray-900 overflow-hidden shadow-xs border border-gray-200/80 dark:border-gray-800 rounded-xl p-5">
                 <form method="GET" action="{{ route('roles.index') }}" x-on:submit="tableLoading = true" class="flex flex-col sm:flex-row gap-3">
                     <div class="flex-1">
                         <x-text-input
@@ -86,8 +86,8 @@
                         @if ($search !== '')
                             <a href="{{ route('roles.index') }}"
                                x-on:click="tableLoading = true"
-                               class="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-gray-300 rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest shadow-xs hover:bg-gray-50 transition">
-                                <svg class="w-4 h-4 -ms-0.5 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                               class="inline-flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-md font-semibold text-xs text-gray-700 dark:text-gray-200 uppercase tracking-widest shadow-xs hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                                <svg class="w-4 h-4 -ms-0.5 text-gray-500 dark:text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
                                 </svg>
                                 <span>{{ __('Limpiar') }}</span>
@@ -98,32 +98,32 @@
             </div>
 
             <!-- Tabla de Roles -->
-            <div class="bg-white overflow-hidden shadow-xs border border-gray-200/80 rounded-xl">
+            <div class="bg-white dark:bg-gray-900 overflow-hidden shadow-xs border border-gray-200/80 dark:border-gray-800 rounded-xl">
                 <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200">
-                        <thead class="bg-gray-50">
+                    <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
+                        <thead class="bg-gray-50 dark:bg-gray-800/60">
                         <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rol</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Permisos asignados</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Usuarios</th>
-                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Rol</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Permisos asignados</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Usuarios</th>
+                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Acciones</th>
                         </tr>
                         </thead>
 
                         <x-table-skeleton :rows="5" :cols="4" x-show="tableLoading" x-cloak />
 
-                        <tbody x-show="!tableLoading" class="bg-white divide-y divide-gray-200">
+                        <tbody x-show="!tableLoading" class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-800">
                         @forelse ($roles as $role)
-                            <tr class="hover:bg-gray-50/60 transition-colors">
+                            <tr class="hover:bg-gray-50/60 dark:hover:bg-gray-800/50 transition-colors">
                                 <td class="px-6 py-4 whitespace-nowrap">
-                                    <div class="text-sm font-semibold text-gray-900">{{ $role->name }}</div>
+                                    <div class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ $role->name }}</div>
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200">
                                             {{ $role->permissions->count() }} {{ $role->permissions->count() === 1 ? 'permiso' : 'permisos' }}
                                         </span>
                                 </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">
                                     {{ $role->users_count }}
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
@@ -162,7 +162,7 @@
                                             @endcan
                                         </div>
                                     @else
-                                        <span class="text-xs text-gray-300 select-none">&mdash;</span>
+                                        <span class="text-xs text-gray-300 dark:text-gray-600 select-none">&mdash;</span>
                                     @endif
                                 </td>
                             </tr>
@@ -179,7 +179,7 @@
                                             <x-slot name="action">
                                                 <a href="{{ route('roles.index') }}"
                                                    x-on:click="tableLoading = true"
-                                                   class="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-gray-300 rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest shadow-xs hover:bg-gray-50 transition">
+                                                   class="inline-flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-md font-semibold text-xs text-gray-700 dark:text-gray-200 uppercase tracking-widest shadow-xs hover:bg-gray-50 dark:hover:bg-gray-700 transition">
                                                     {{ __('Limpiar búsqueda') }}
                                                 </a>
                                             </x-slot>
@@ -193,7 +193,7 @@
                 </div>
 
                 @if ($roles->hasPages())
-                    <div class="px-6 py-4 border-t border-gray-200" x-on:click="if ($event.target.closest('a')) tableLoading = true">
+                    <div class="px-6 py-4 border-t border-gray-200 dark:border-gray-800" x-on:click="if ($event.target.closest('a')) tableLoading = true">
                         {{ $roles->links() }}
                     </div>
                 @endif
@@ -207,10 +207,10 @@
                     @csrf
                     <input type="hidden" name="_modal" value="create-role">
 
-                    <h2 class="text-lg font-medium text-gray-900">
+                    <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
                         {{ __('Nuevo Rol') }}
                     </h2>
-                    <p class="mt-1 text-sm text-gray-600">
+                    <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
                         {{ __('Define el nombre del rol y marca los módulos o acciones a los que tendrá acceso.') }}
                     </p>
 
@@ -262,10 +262,10 @@
                     <input type="hidden" name="_modal" value="edit-role">
                     <input type="hidden" name="role_id" x-model="editRole.id">
 
-                    <h2 class="text-lg font-medium text-gray-900">
+                    <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
                         {{ __('Editar Rol') }}
                     </h2>
-                    <p class="mt-1 text-sm text-gray-600">
+                    <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
                         {{ __('Modifica el nombre o los permisos asignados a este rol.') }}
                     </p>
 
@@ -314,13 +314,13 @@
                     @csrf
                     @method('DELETE')
 
-                    <h2 class="text-lg font-medium text-gray-900">
+                    <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
                         {{ __('¿Seguro que deseas eliminar este rol?') }}
                     </h2>
 
-                    <p class="mt-1 text-sm text-gray-600">
+                    <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
                         {{ __('Se eliminará permanentemente el rol') }}
-                        <span class="font-semibold text-gray-900" x-text="deleteRole.name"></span>.
+                        <span class="font-semibold text-gray-900 dark:text-gray-100" x-text="deleteRole.name"></span>.
                         {{ __('Solo es posible eliminarlo si no tiene usuarios asignados.') }}
                     </p>
 

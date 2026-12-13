@@ -9,7 +9,7 @@
     x-transition:leave="transition-opacity ease-linear duration-200"
     x-transition:leave-start="opacity-100"
     x-transition:leave-end="opacity-0"
-    class="fixed inset-0 z-30 bg-gray-900/50 lg:hidden"
+    class="fixed inset-0 z-30 bg-gray-900/50 dark:bg-black/70 lg:hidden"
     aria-hidden="true"
 ></div>
 
@@ -22,7 +22,7 @@
         'lg:w-64': !sidebarCollapsed,
         'transition-all duration-200 ease-in-out': sidebarReady,
     }"
-    class="-translate-x-full w-64 lg:w-64 fixed inset-y-0 left-0 z-40 bg-white border-r border-gray-200 flex flex-col shrink-0 overflow-hidden lg:static lg:z-auto lg:translate-x-0"
+    class="-translate-x-full w-64 lg:w-64 fixed inset-y-0 left-0 z-40 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 flex flex-col shrink-0 overflow-hidden lg:static lg:z-auto lg:translate-x-0"
     aria-label="{{ __('Navegación principal') }}"
 >
     <div
@@ -34,10 +34,10 @@
         class="w-64 lg:w-64 flex-1 flex flex-col min-h-0"
     >
         <!-- Encabezado del drawer en móvil -->
-        <div class="flex items-center justify-between h-16 px-4 border-b border-gray-200 shrink-0 lg:hidden">
+        <div class="flex items-center justify-between h-16 px-4 border-b border-gray-200 dark:border-gray-800 shrink-0 lg:hidden">
             <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 min-w-0">
-                <x-application-logo class="block h-8 w-auto fill-current text-gray-900 shrink-0" />
-                <span class="font-semibold text-base text-gray-900 truncate">
+                <x-application-logo class="block h-8 w-auto fill-current text-gray-900 dark:text-gray-100 shrink-0" />
+                <span class="font-semibold text-base text-gray-900 dark:text-gray-100 truncate">
                     {{ config('app.name', 'Laravel') }}
                 </span>
             </a>
@@ -45,7 +45,7 @@
             <button
                 type="button"
                 x-on:click="sidebarOpen = false"
-                class="p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+                class="p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-gray-800 transition-colors"
                 aria-label="{{ __('Cerrar menú') }}"
             >
                 <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
@@ -76,13 +76,13 @@
                 <div class="space-y-1.5">
                     <p
                         :class="{ 'lg:hidden': sidebarCollapsed }"
-                        class="px-3 text-xs font-semibold text-gray-400 uppercase tracking-wider"
+                        class="px-3 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider"
                     >
                         {{ __('Administración') }}
                     </p>
                     <div
                         x-cloak
-                        :class="sidebarCollapsed ? 'hidden lg:block mx-2 my-2 border-t border-gray-200' : 'hidden'"
+                        :class="sidebarCollapsed ? 'hidden lg:block mx-2 my-2 border-t border-gray-200 dark:border-gray-800' : 'hidden'"
                         aria-hidden="true"
                     ></div>
 
@@ -133,13 +133,13 @@
             <div class="space-y-1.5">
                 <p
                     :class="{ 'lg:hidden': sidebarCollapsed }"
-                    class="px-3 text-xs font-semibold text-gray-400 uppercase tracking-wider"
+                    class="px-3 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider"
                 >
                     {{ __('Cuenta') }}
                 </p>
                 <div
                     x-cloak
-                    :class="sidebarCollapsed ? 'hidden lg:block mx-2 my-2 border-t border-gray-200' : 'hidden'"
+                    :class="sidebarCollapsed ? 'hidden lg:block mx-2 my-2 border-t border-gray-200 dark:border-gray-800' : 'hidden'"
                     aria-hidden="true"
                 ></div>
 
@@ -157,12 +157,12 @@
         <!-- Pie compacto del menú lateral -->
         <div
             :class="sidebarCollapsed ? 'lg:justify-center lg:px-1' : ''"
-            class="shrink-0 px-4 py-3 border-t border-gray-100 bg-gray-50/50 flex items-center justify-between text-xs text-gray-400"
+            class="shrink-0 px-4 py-3 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/50 flex items-center justify-between text-xs text-gray-400 dark:text-gray-500"
         >
             <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">&copy; {{ date('Y') }} {{ config('app.name', 'Laravel') }}</span>
             <span
                 title="v{{ config('app.version') }}"
-                class="font-mono text-[11px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded truncate max-w-full"
+                class="font-mono text-[11px] bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 px-1.5 py-0.5 rounded truncate max-w-full"
             >v{{ config('app.version') }}</span>
         </div>
     </div>

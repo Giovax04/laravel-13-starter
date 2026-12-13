@@ -5,12 +5,12 @@
 
 @php
 $buttonClasses = ($active ?? false)
-    ? 'bg-gray-100/80 text-gray-900 font-semibold'
-    : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900 font-medium';
+    ? 'bg-gray-100/80 text-gray-900 dark:bg-gray-800/80 dark:text-gray-100 font-semibold'
+    : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-gray-100 font-medium';
 
 $iconClasses = ($active ?? false)
-    ? 'text-indigo-600'
-    : 'text-gray-400 group-hover:text-gray-600';
+    ? 'text-indigo-600 dark:text-indigo-400'
+    : 'text-gray-400 group-hover:text-gray-600 dark:text-gray-500 dark:group-hover:text-gray-300';
 @endphp
 
 <div x-data="{ expanded: @js((bool) $active) }" class="space-y-1">
@@ -34,10 +34,10 @@ $iconClasses = ($active ?? false)
 
         <svg
             :class="[
-                expanded ? 'rotate-180 text-gray-600' : '',
+                expanded ? 'rotate-180 text-gray-600 dark:text-gray-300' : '',
                 sidebarCollapsed ? 'lg:hidden' : ''
             ]"
-            class="shrink-0 w-4 h-4 text-gray-400 transition-transform duration-200"
+            class="shrink-0 w-4 h-4 text-gray-400 dark:text-gray-500 transition-transform duration-200"
             xmlns="http://www.w3.org/2000/svg"
             fill="none"
             viewBox="0 0 24 24"
@@ -58,8 +58,8 @@ $iconClasses = ($active ?? false)
         x-transition:leave-start="opacity-100 translate-y-0"
         x-transition:leave-end="opacity-0 -translate-y-1"
         :class="sidebarCollapsed
-            ? 'ms-5 ps-3 border-s border-gray-200 lg:ms-0 lg:ps-0 lg:border-s-0 lg:bg-gray-50/90 lg:rounded-lg lg:py-1 space-y-1'
-            : 'ms-5 ps-3 border-s border-gray-200 space-y-1'"
+            ? 'ms-5 ps-3 border-s border-gray-200 dark:border-gray-800 lg:ms-0 lg:ps-0 lg:border-s-0 lg:bg-gray-50/90 dark:lg:bg-gray-800/60 lg:rounded-lg lg:py-1 space-y-1'
+            : 'ms-5 ps-3 border-s border-gray-200 dark:border-gray-800 space-y-1'"
     >
         {{ $slot }}
     </div>

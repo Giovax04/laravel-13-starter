@@ -1,14 +1,15 @@
 ---
 name: laravel-starter-ui
 description: >-
-  Define el estándar visual y de experiencia de usuario (App Shell Empresarial) del proyecto Laravel 13 Starter Kit con Tailwind CSS v4 y Alpine.js: barra lateral izquierda con riel de iconos, doble scroll independiente, breadcrumbs con vínculos, toasts globales, botones de acción con icono anti-XSS, spinners automáticos en formularios, table skeletons reactivos y estados vacíos. Usa esta habilidad siempre que construyas o edites vistas Blade, componentes UI, menús del sidebar o listados CRUD.
+  Define el estándar visual y de experiencia de usuario (App Shell Empresarial) del proyecto Laravel 13 Starter Kit con Tailwind CSS v4 y Alpine.js: modo claro/oscuro sin parpadeo, barra lateral izquierda con riel de iconos, doble scroll independiente, breadcrumbs con vínculos, toasts globales, botones de acción con icono anti-XSS, spinners automáticos en formularios, table skeletons reactivos y estados vacíos. Usa esta habilidad siempre que construyas o edites vistas Blade, componentes UI, menús del sidebar o listados CRUD.
 ---
 
 # Estándar UI / UX — App Shell Empresarial (Laravel 13 Starter Kit)
 
 ## 1. Reglas Base del Stack Frontend
 
-- **Tailwind CSS v4 nativo:** configurado en `resources/css/app.css` con `@import 'tailwindcss';`, `@plugin '@tailwindcss/forms';` y `@tailwindcss/vite`. **Prohibido** crear `tailwind.config.js` o `postcss.config.js`.
+- **Tailwind CSS v4 nativo + Modo Oscuro:** configurado en `resources/css/app.css` con `@import 'tailwindcss';`, `@plugin '@tailwindcss/forms';`, `@custom-variant dark (&:where(.dark, .dark *));` y `@tailwindcss/vite`. **Prohibido** crear `tailwind.config.js` o `postcss.config.js`.
+- **Soporte obligatorio de Modo Oscuro (`dark:*`):** `<x-theme-init />` aplica `.dark` en `<html>` antes del primer pintado leyendo `localStorage.getItem('theme')` (o `prefers-color-scheme: dark`), y `<x-theme-toggle />` permite alternar el tema desde la Topbar, Login y Portada. Toda vista o componente nuevo **debe** incluir clases `dark:*` coherentes (lienzos `bg-gray-50 dark:bg-gray-950`, tarjetas/tablas/modales `bg-white dark:bg-gray-900`, bordes `border-gray-200 dark:border-gray-800`, encabezados `text-gray-900 dark:text-gray-100`, textos secundarios `text-gray-500 dark:text-gray-400` y selects/inputs `bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-gray-900 dark:text-gray-100`).
 - **Compilación obligatoria:** tras agregar o modificar vistas Blade, JS o clases utilitarias nuevas, ejecuta `npm run build` para actualizar `public/build/manifest.json`.
 - **Alpine.js + Anti-XSS:** usa `x-cloak` en elementos controlados por `x-show` que deban iniciar ocultos y serializa siempre datos dinámicos con `@js(...)`.
 

@@ -35,20 +35,20 @@ foreach (['success', 'error', 'warning', 'info'] as $type) {
         @php
             $styles = match ($flashToast['type']) {
                 'success' => [
-                    'box' => 'bg-white border-green-200 text-gray-800',
-                    'iconWrap' => 'bg-green-100 text-green-600',
+                    'box' => 'bg-white dark:bg-gray-900 border-green-200 dark:border-green-500/30 text-gray-800 dark:text-gray-100',
+                    'iconWrap' => 'bg-green-100 dark:bg-green-500/20 text-green-600 dark:text-green-400',
                 ],
                 'error' => [
-                    'box' => 'bg-white border-red-200 text-gray-800',
-                    'iconWrap' => 'bg-red-100 text-red-600',
+                    'box' => 'bg-white dark:bg-gray-900 border-red-200 dark:border-red-500/30 text-gray-800 dark:text-gray-100',
+                    'iconWrap' => 'bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400',
                 ],
                 'warning' => [
-                    'box' => 'bg-white border-amber-200 text-gray-800',
-                    'iconWrap' => 'bg-amber-100 text-amber-600',
+                    'box' => 'bg-white dark:bg-gray-900 border-amber-200 dark:border-amber-500/30 text-gray-800 dark:text-gray-100',
+                    'iconWrap' => 'bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400',
                 ],
                 default => [
-                    'box' => 'bg-white border-indigo-200 text-gray-800',
-                    'iconWrap' => 'bg-indigo-100 text-indigo-600',
+                    'box' => 'bg-white dark:bg-gray-900 border-indigo-200 dark:border-indigo-500/30 text-gray-800 dark:text-gray-100',
+                    'iconWrap' => 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400',
                 ],
             };
         @endphp
@@ -93,7 +93,7 @@ foreach (['success', 'error', 'warning', 'info'] as $type) {
             <button
                 type="button"
                 x-on:click="show = false"
-                class="shrink-0 p-1 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+                class="shrink-0 p-1 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-gray-800 transition-colors"
                 aria-label="{{ __('Cerrar notificación') }}"
             >
                 <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
@@ -112,21 +112,21 @@ foreach (['success', 'error', 'warning', 'info'] as $type) {
             x-transition:leave-start="opacity-100 translate-x-0"
             x-transition:leave-end="opacity-0 translate-x-4"
             role="alert"
-            class="pointer-events-auto flex items-start gap-3 p-4 rounded-xl border shadow-lg bg-white text-gray-800"
+            class="pointer-events-auto flex items-start gap-3 p-4 rounded-xl border shadow-lg bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100"
             :class="{
-                'border-green-200': toast.type === 'success',
-                'border-red-200': toast.type === 'error',
-                'border-amber-200': toast.type === 'warning',
-                'border-indigo-200': !['success', 'error', 'warning'].includes(toast.type)
+                'border-green-200 dark:border-green-500/30': toast.type === 'success',
+                'border-red-200 dark:border-red-500/30': toast.type === 'error',
+                'border-amber-200 dark:border-amber-500/30': toast.type === 'warning',
+                'border-indigo-200 dark:border-indigo-500/30': !['success', 'error', 'warning'].includes(toast.type)
             }"
         >
             <span
                 class="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-lg"
                 :class="{
-                    'bg-green-100 text-green-600': toast.type === 'success',
-                    'bg-red-100 text-red-600': toast.type === 'error',
-                    'bg-amber-100 text-amber-600': toast.type === 'warning',
-                    'bg-indigo-100 text-indigo-600': !['success', 'error', 'warning'].includes(toast.type)
+                    'bg-green-100 dark:bg-green-500/20 text-green-600 dark:text-green-400': toast.type === 'success',
+                    'bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400': toast.type === 'error',
+                    'bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400': toast.type === 'warning',
+                    'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400': !['success', 'error', 'warning'].includes(toast.type)
                 }"
             >
                 <svg x-show="toast.type === 'success'" class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
@@ -142,7 +142,7 @@ foreach (['success', 'error', 'warning', 'info'] as $type) {
             <button
                 type="button"
                 x-on:click="remove(toast.id)"
-                class="shrink-0 p-1 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+                class="shrink-0 p-1 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-gray-800 transition-colors"
                 aria-label="{{ __('Cerrar notificación') }}"
             >
                 <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
