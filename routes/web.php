@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ApprovalRequestController;
 use App\Http\Controllers\BranchContextController;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CompanyController;
@@ -119,6 +120,22 @@ Route::middleware('auth')->group(function () {
         Route::delete('/employees/{employee}', [EmployeeController::class, 'destroy'])
             ->middleware('permission:employees.delete')
             ->name('employees.destroy');
+    });
+
+    // Suite Capital Humano e Intranet (module:hr)
+    Route::middleware('module:hr')->group(function () {
+        // Bandeja y Motor de Aprobaciones
+        Route::middleware('permission:approvals.view')->group(function () {
+            Route::get('/approvals', [ApprovalRequestController::class, 'index'])->name('approvals.index');
+            Route::post('/approvals', [ApprovalRequestController::class, 'store'])
+                ->middleware('permission:approvals.create')
+                ->name('approvals.store');
+            Route::put('/approvals/{approval}/decide', [ApprovalRequestController::class, 'decide'])
+                ->middleware('permission:approvals.approve')
+                ->name('approvals.decide');
+            Route::put('/approvals/{approval}/cancel', [ApprovalRequestController::class, 'cancel'])
+                ->name('approvals.cancel');
+        });
     });
 });
 

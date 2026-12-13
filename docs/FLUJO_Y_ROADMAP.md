@@ -83,8 +83,10 @@ Base compartida para cualquier giro (Intranet corporativa, PyME comercial o inte
 4. **`feature/departamentos`:** Catálogo de áreas/departamentos organizacionales (`departments`) con clave ERP (`code`) y vínculo opcional a sucursal.
 5. **`feature/empleados`:** Expediente integral (`employees` + `employee_beneficiaries`) con clave ERP (`code`), tipo (`Aspirante` / `Empleado`), nombres separados (`first_name`, `paternal_surname`, `maternal_surname`), identificadores opcionales (`rfc`, `curp`, `nss`), datos personales/bancarios (`gender`, `marital_status`, `birth_date`, `bank_name`, `bank_account`, `payment_method`), contratación/jornada/periodicidad (`Diario`, `Semanal`, `Catorcenal`, `Quincenal`, `Mensual`), fechas y salarios en `decimal` (`contract_type`, `workday_type`, `period_type`, `hire_date`, `termination_date`, `seniority_date`, `daily_salary`, `sdi`), jefe directo (`manager_id`) y vínculo opcional (`nullable`) con `users`.
 
-### `v1.3.0` — Suite Intranet y Capital Humano (`module:hr`)
-- Saldos de vacaciones por antigüedad (`vacation_balances`), solicitudes de vacaciones/permisos (`leave_requests`), motor polimórfico de aprobaciones (`approval_requests`) y comunicados internos.
+### `v1.3.0` — Suite Intranet y Capital Humano (`module:hr`) *(En curso)*
+1. **`feature/motor-aprobaciones` (`1.3.0-beta.1`):** Motor polimórfico reutilizable (`approval_requests` + contrato `Approvable`), folios por empresa (`APR-00001`), canalización automática al jefe directo (`manager_id`), prevención de auto-aprobación y bandeja **Aprobaciones** protegida por `module:hr`.
+2. **`feature/vacaciones-y-permisos` (`1.3.0-beta.2`):** Días festivos/inhábiles (`holidays`), saldos de vacaciones por antigüedad (`vacation_balances`) y solicitudes de vacaciones/permisos (`leave_requests`) sincronizadas con el motor de aprobaciones.
+3. **`feature/comunicados-internos` (`1.3.0-rc.1`):** Tablero y administración de comunicados internos (`announcements`) por empresa/sucursal con niveles de prioridad, vigencias y resumen en Dashboard.
 
 ### `v1.4.0` — Suite Comercial, Catálogo y POS (`module:commercial`)
 - Catálogo de artículos/servicios con impuestos desglosados y soporte `allow_negative_stock`, listas de precios, Kardex inmutable (`inventory_movements`), clientes/fiados, retornables satélite (`customer_returnables`) y punto de venta ágil.
