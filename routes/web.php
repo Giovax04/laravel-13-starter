@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\BranchContextController;
+use App\Http\Controllers\BranchController;
+use App\Http\Controllers\CompanyController;
+use App\Http\Controllers\DepartmentController;
+use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
@@ -17,6 +22,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    // Cambio de sucursal activa en sesión (validado contra branch_user / SuperAdmin)
+    Route::post('/branch-context', [BranchContextController::class, 'switch'])
+        ->name('branch-context.switch');
 
     // Módulo de Usuarios
     Route::middleware('permission:users.view')->group(function () {
@@ -44,6 +53,72 @@ Route::middleware('auth')->group(function () {
         Route::delete('/roles/{role}', [RoleController::class, 'destroy'])
             ->middleware('permission:roles.delete')
             ->name('roles.destroy');
+    });
+
+    // Módulo de Empresas y Módulos Activables
+    Route::middleware('permission:companies.view')->group(function () {
+        Route::get('/companies', [CompanyController::class, 'index'])->name('companies.index');
+        Route::post('/companies', [CompanyController::class, 'store'])
+            ->middleware('permission:companies.create')
+            ->name('companies.store');
+        Route::get('/companies/{company}/edit', [CompanyController::class, 'edit'])
+            ->name('companies.edit');
+        Route::put('/companies/{company}', [CompanyController::class, 'update'])
+            ->middleware('permission:companies.edit')
+            ->name('companies.update');
+        Route::put('/companies/{company}/modules', [CompanyController::class, 'updateModules'])
+            ->middleware('permission:companies.modules')
+            ->name('companies.modules.update');
+        Route::delete('/companies/{company}', [CompanyController::class, 'destroy'])
+            ->middleware('permission:companies.delete')
+            ->name('companies.destroy');
+    });
+
+    // Módulo de Sucursales
+    Route::middleware('permission:branches.view')->group(function () {
+        Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
+        Route::post('/branches', [BranchController::class, 'store'])
+            ->middleware('permission:branches.create')
+            ->name('branches.store');
+        Route::put('/branches/{branch}', [BranchController::class, 'update'])
+            ->middleware('permission:branches.edit')
+            ->name('branches.update');
+        Route::delete('/branches/{branch}', [BranchController::class, 'destroy'])
+            ->middleware('permission:branches.delete')
+            ->name('branches.destroy');
+    });
+
+    // Módulo de Departamentos
+    Route::middleware('permission:departments.view')->group(function () {
+        Route::get('/departments', [DepartmentController::class, 'index'])->name('departments.index');
+        Route::post('/departments', [DepartmentController::class, 'store'])
+            ->middleware('permission:departments.create')
+            ->name('departments.store');
+        Route::put('/departments/{department}', [DepartmentController::class, 'update'])
+            ->middleware('permission:departments.edit')
+            ->name('departments.update');
+        Route::delete('/departments/{department}', [DepartmentController::class, 'destroy'])
+            ->middleware('permission:departments.delete')
+            ->name('departments.destroy');
+    });
+
+    // Módulo de Empleados y Aspirantes
+    Route::middleware('permission:employees.view')->group(function () {
+        Route::get('/employees', [EmployeeController::class, 'index'])->name('employees.index');
+        Route::post('/employees', [EmployeeController::class, 'store'])
+            ->middleware('permission:employees.create')
+            ->name('employees.store');
+        Route::get('/employees/{employee}/edit', [EmployeeController::class, 'edit'])
+            ->name('employees.edit');
+        Route::put('/employees/{employee}', [EmployeeController::class, 'update'])
+            ->middleware('permission:employees.edit')
+            ->name('employees.update');
+        Route::put('/employees/{employee}/beneficiaries', [EmployeeController::class, 'updateBeneficiaries'])
+            ->middleware('permission:employees.edit')
+            ->name('employees.beneficiaries.update');
+        Route::delete('/employees/{employee}', [EmployeeController::class, 'destroy'])
+            ->middleware('permission:employees.delete')
+            ->name('employees.destroy');
     });
 });
 

@@ -7,7 +7,7 @@ Documento de referencia interna que explica cómo operan la autenticación dual,
 ## 1. Stack y Entorno Base
 
 - **Backend:** Laravel 13.x sobre PHP 8.5 con Laravel Sail (Docker) y MySQL 8.4.
-- **Frontend:** Plantilla base de Laravel Breeze actualizada a **Tailwind CSS v4** (`@tailwindcss/vite` + `@tailwindcss/forms`) y Alpine.js.
+- **Frontend:** Plantilla base de Laravel Breeze actualizada a **Tailwind CSS v4** (`@tailwindcss/vite`, `@tailwindcss/forms` y modo oscuro nativo con `@custom-variant dark`) y Alpine.js (`<x-theme-init />` y `<x-theme-toggle />`).
 - **Autorización:** `spatie/laravel-permission` con nomenclatura plana `modulo.accion` (`users.view`, `roles.create`, etc.), regla de subconjunto en `App\Support\PrivilegeGuard` y bypass global mediante `Gate::before` para el rol maestro `SuperAdmin`.
 - **Localización:** Español (`es` y `es_MX`) mediante `laravel-lang/common`.
 - **Pruebas:** PHPUnit sobre SQLite en memoria (ver sección 6).
@@ -131,12 +131,29 @@ Para evitar credenciales fijas en el repositorio Git y facilitar la reutilizaci�
   - `UpdateRoleRequest::authorize()` y `destroy()` bloquean modificar o borrar el rol `SuperAdmin`.
   - Antes de eliminar un rol, `$role->users()->exists()` verifica que no tenga usuarios asignados para evitar cuentas huérfanas.
 
+### C. Núcleo Organizacional Multi-Empresa (`Company`, `Branch`, `Department`, `Employee`)
+
+1. **Empresas y Motor de Módulos (`CompanyController` + `SystemModule`):**
+   - `companies` almacena clave ERP única (`code`), datos fiscales (`legal_name`, `trade_name`, `tax_id`), valores financieros predeterminados (`default_payment_method` / `FormaPago`, `default_treasury_account_code` / `CtaDinero`, `currency_code`, `timezone`) y `is_active`.
+   - `company_modules` habilita o deshabilita por empresa los módulos definidos en `App\Enums\SystemModule` (`hr`, `commercial`, `treasury`, `erp_sync`).
+   - La eliminación física de una empresa está protegida por `restrictOnDelete()` y `try / catch (QueryException)`; si ya tiene sucursales, departamentos o empleados asociados, el sistema impide borrarla e invita a desactivarla.
+2. **Sucursales y Contexto Híbrido (`BranchController` + `App\Support\BranchContext`):**
+   - `branches` maneja clave ERP única por empresa (`['company_id', 'code']`) y asegura dentro de `DB::transaction()` que exista una sola sucursal matriz (`is_main = true`) activa por empresa.
+   - `branch_user` vincula usuarios con las sucursales a las que tienen acceso (`is_default = true` marca su sucursal predeterminada). En **Usuarios**, el parcial `resources/views/users/partials/branch-tree.blade.php` agrupa sucursales por empresa con selección maestra y `PrivilegeGuard::canAssignBranches()` impide que un administrador otorgue acceso a sucursales que él mismo no posee.
+   - `BranchContext` resuelve en cada petición autenticada (`ResolveBranchContext`) la sucursal y empresa activas validando `active_branch_user_id` en sesión para evitar fugas entre sesiones/pruebas. El componente `<x-branch-switcher />` muestra etiqueta informativa cuando el usuario solo tiene 1 sucursal, selector desplegable cuando tiene 2+ (o es `SuperAdmin`) y vista compacta de icono en móvil.
+3. **Departamentos (`DepartmentController`):**
+   - `departments` define áreas con clave ERP única por empresa (`['company_id', 'code']`) y `branch_id` opcional (`null` para departamentos corporativos generales o vinculado a una sucursal de la misma empresa).
+4. **Expediente de Empleados y Aspirantes (`EmployeeController`):**
+   - `employees` y `employee_beneficiaries` gestionan personal y candidatos (`EmployeeType::Empleado` / `Aspirante`, `EmployeeStatus::Activo` / `Inactivo` / `Baja`), normalizando nombres separados (`first_name`, `paternal_surname`, `maternal_surname`), puesto y beneficiarios a mayúsculas.
+   - Incluye validaciones mexicanas opcionales (`rfc`, `curp`, `nss` de 11 dígitos), campos numéricos limpios para teléfono (`7-15` dígitos) y cuenta/CLABE (`bank_account`, `6-18` dígitos), jornada (`workday_type`), periodicidad de pago (`period_type`), salarios en `decimal(12,2)` (`daily_salary`, `sdi`), jefe directo (`manager_id` validado dentro de la misma empresa y sin ciclos directos), vínculo opcional 1-a-1 con `users` y validación de que la suma de porcentajes de beneficiarios no exceda `100%`.
+
 ---
 
 ## 5. Capa de Autorización y Enrutamiento (`bootstrap/app.php` y `routes/web.php`)
 
-1. **Alias de Middlewares (`bootstrap/app.php`):**
-   - Registra `role`, `permission` y `role_or_permission` de Spatie y `registration.enabled`, además de `EnsureUserIsActive` en el grupo `web`, conservando `withExceptions` con `shouldRenderJsonWhen(...)`.
+1. **Alias de Middlewares y Directivas (`bootstrap/app.php` y `AppServiceProvider.php`):**
+   - Registra `role`, `permission` y `role_or_permission` de Spatie, `registration.enabled` y `module` (`EnsureModuleIsEnabled`), además de `EnsureUserIsActive` y `ResolveBranchContext` en el grupo `web`, conservando `withExceptions` con `shouldRenderJsonWhen(...)`.
+   - `AppServiceProvider` registra la directiva Blade `@module('hr') ... @endmodule`, que consulta `BranchContext::isModuleEnabled(...)` sobre la empresa activa del usuario.
 2. **Bypass Global (`app/Providers/AppServiceProvider.php`):**
    - `Gate::before` retorna `true` cuando `$user->hasRole('SuperAdmin')` y `null` para cualquier otro usuario (nunca `false`), otorgando acceso automático a todas las rutas `@can` y middlewares `permission:*` sin bloquear la evaluación de Spatie para el resto de roles.
 3. **Protección por Capas (`routes/web.php`):**
@@ -163,6 +180,14 @@ Todas las pruebas usan nombres descriptivos en español con el atributo `#[Test]
 | **Permisos y SuperAdmin** | `403` para usuarios sin permisos y acceso total para `SuperAdmin`. Ocultamiento y blindaje del usuario y rol `SuperAdmin`. Imposible crear o asignar el rol `SuperAdmin` desde `/users`. Un administrador sí puede cambiar el estatus de **otro** usuario, pero no el suyo ni su propio rol. Nombre `SuperAdmin` reservado sin importar mayúsculas. Un rol con usuarios asignados no puede eliminarse. |
 | **Perfil** | El `SuperAdmin` no puede eliminar su cuenta aunque el borrado esté habilitado. El perfil ignora `username` y `status` enviados a la fuerza y normaliza el correo. |
 | **Seeder** | Idempotencia (un solo `SuperAdmin`, dos roles). No pisa permisos quitados al rol `Administrador`. No promueve a un usuario existente con el mismo `username`. Rechaza un `SUPERADMIN_USERNAME` de más de 10 caracteres. |
+
+### Suites de Layout y Núcleo Organizacional (`v1.1.0` – `v1.2.0`)
+
+- `AppShellLayoutTest`: verifica el renderizado del App Shell lateral, migas de pan, toasts, componentes de tema oscuro (`<x-theme-init />` y `<x-theme-toggle />`) y pie de página con `config('app.version')`.
+- `CompanyAndModulesTest`: CRUD multi-empresa, unicidad de clave ERP y RFC, bloqueo de eliminación con registros hijos, activación/desactivación de módulos por empresa, middleware `module:<clave>` y directiva `@module`.
+- `BranchesAndContextTest`: CRUD de sucursales, unicidad de matriz por empresa, árbol de asignación de sucursales en Usuarios con `PrivilegeGuard`, cambio de sucursal activa en sesión y aislamiento de contexto entre usuarios.
+- `DepartmentsCrudTest`: CRUD de departamentos generales y por sucursal, validación cruzada empresa-sucursal y protección de permisos.
+- `EmployeesCrudTest`: alta rápida en modal y edición integral de empleados/aspirantes, normalización a mayúsculas, validaciones numéricas (`nss`, `phone`, `bank_account` hasta 18 dígitos), jornada/periodicidad, vínculo con `users` y tope `100%` en beneficiarios.
 
 ### Pruebas de Breeze adaptadas (`tests/Feature/Auth/`)
 

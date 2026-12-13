@@ -12,7 +12,7 @@
 
     <x-slot name="header">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <h2 class="font-semibold text-xl text-gray-900 leading-tight">
+            <h2 class="font-semibold text-xl text-gray-900 dark:text-gray-100 leading-tight">
                 {{ __('Usuarios') }}
             </h2>
 
@@ -31,17 +31,25 @@
         </div>
     </x-slot>
 
+    @php
+        $branchesByCompany = $availableBranches->groupBy('company_id');
+    @endphp
+
     <div class="py-6"
          x-data="{
              tableLoading: false,
              authUserId: @js(auth()->id()),
+             createBranches: @js(old('_modal') === 'create-user' ? array_values(array_map('strval', (array) old('branches', []))) : []),
+             createDefaultBranch: @js(old('_modal') === 'create-user' ? (string) old('default_branch_id', '') : ''),
              editUser: {
                  id: @js(old('_modal') === 'edit-user' ? (string) old('user_id', '') : ''),
                  name: @js(old('_modal') === 'edit-user' ? (string) old('name', '') : ''),
                  username: @js(old('_modal') === 'edit-user' ? (string) old('username', '') : ''),
                  email: @js(old('_modal') === 'edit-user' ? (string) old('email', '') : ''),
                  status: @js(old('_modal') === 'edit-user' ? (string) old('status', 'activo') : 'activo'),
-                 role: @js(old('_modal') === 'edit-user' ? (string) old('role', '') : '')
+                 role: @js(old('_modal') === 'edit-user' ? (string) old('role', '') : ''),
+                 branches: @js(old('_modal') === 'edit-user' ? array_values(array_map('strval', (array) old('branches', []))) : []),
+                 default_branch_id: @js(old('_modal') === 'edit-user' ? (string) old('default_branch_id', '') : '')
              },
              openEdit(user) {
                  this.editUser = {
@@ -50,7 +58,9 @@
                      username: user.username,
                      email: user.email,
                      status: user.status,
-                     role: user.role
+                     role: user.role,
+                     branches: Array.isArray(user.branches) ? user.branches.map(String) : [],
+                     default_branch_id: user.default_branch_id ? String(user.default_branch_id) : ''
                  };
                  $dispatch('open-modal', 'edit-user');
              },
@@ -70,7 +80,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             <!-- Buscador -->
-            <div class="bg-white overflow-hidden shadow-xs border border-gray-200/80 rounded-xl p-5">
+            <div class="bg-white dark:bg-gray-900 overflow-hidden shadow-xs border border-gray-200/80 dark:border-gray-800 rounded-xl p-5">
                 <form method="GET" action="{{ route('users.index') }}" x-on:submit="tableLoading = true" class="flex flex-col sm:flex-row gap-3">
                     <div class="flex-1">
                         <x-text-input
@@ -92,8 +102,8 @@
                         @if ($search !== '')
                             <a href="{{ route('users.index') }}"
                                x-on:click="tableLoading = true"
-                               class="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-gray-300 rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest shadow-xs hover:bg-gray-50 transition">
-                                <svg class="w-4 h-4 -ms-0.5 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                               class="inline-flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-md font-semibold text-xs text-gray-700 dark:text-gray-200 uppercase tracking-widest shadow-xs hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                                <svg class="w-4 h-4 -ms-0.5 text-gray-500 dark:text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
                                 </svg>
                                 <span>{{ __('Limpiar') }}</span>
@@ -104,35 +114,55 @@
             </div>
 
             <!-- Tabla de Usuarios -->
-            <div class="bg-white overflow-hidden shadow-xs border border-gray-200/80 rounded-xl">
+            <div class="bg-white dark:bg-gray-900 overflow-hidden shadow-xs border border-gray-200/80 dark:border-gray-800 rounded-xl">
                 <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200">
-                        <thead class="bg-gray-50">
+                    <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
+                        <thead class="bg-gray-50 dark:bg-gray-800/60">
                         <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Usuario</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Clave</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rol</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Estatus</th>
-                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Usuario</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Clave</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Rol</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Sucursales</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Estatus</th>
+                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Acciones</th>
                         </tr>
                         </thead>
 
-                        <x-table-skeleton :rows="5" :cols="5" x-show="tableLoading" x-cloak />
+                        <x-table-skeleton :rows="5" :cols="6" x-show="tableLoading" x-cloak />
 
-                        <tbody x-show="!tableLoading" class="bg-white divide-y divide-gray-200">
+                        <tbody x-show="!tableLoading" class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-800">
                         @forelse ($users as $user)
-                            <tr class="hover:bg-gray-50/60 transition-colors">
+                            @php
+                                $defaultBranch = $user->branches->first(fn ($b) => (bool) $b->pivot?->is_default) ?? $user->branches->first();
+                            @endphp
+                            <tr class="hover:bg-gray-50/60 dark:hover:bg-gray-800/50 transition-colors">
                                 <td class="px-6 py-4 whitespace-nowrap">
-                                    <div class="text-sm font-medium text-gray-900">{{ $user->name }}</div>
-                                    <div class="text-sm text-gray-500">{{ $user->email }}</div>
+                                    <div class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ $user->name }}</div>
+                                    <div class="text-sm text-gray-500 dark:text-gray-400">{{ $user->email }}</div>
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
-                                    <span class="font-mono text-sm text-gray-800 uppercase">{{ $user->username }}</span>
+                                    <span class="font-mono text-sm text-gray-800 dark:text-gray-200 uppercase">{{ $user->username }}</span>
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200">
                                             {{ $user->getRoleNames()->first() ?? 'Sin rol' }}
                                         </span>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    @if ($defaultBranch)
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                                                {{ $defaultBranch->name }}
+                                            </span>
+                                            @if ($user->branches->count() > 1)
+                                                <span class="text-xs font-medium text-gray-500 dark:text-gray-400">
+                                                    +{{ $user->branches->count() - 1 }}
+                                                </span>
+                                            @endif
+                                        </div>
+                                    @else
+                                        <span class="text-xs text-gray-400 dark:text-gray-500">{{ __('Sin asignar') }}</span>
+                                    @endif
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $user->status->badgeColor() }}">
@@ -153,6 +183,8 @@
                                                         'email' => $user->email,
                                                         'status' => $user->status->value,
                                                         'role' => $user->getRoleNames()->first() ?? '',
+                                                        'branches' => $user->branches->pluck('id')->values()->all(),
+                                                        'default_branch_id' => $defaultBranch?->id,
                                                     ]"
                                                 >
                                                     <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
@@ -180,13 +212,13 @@
                                             @endcan
                                         </div>
                                     @else
-                                        <span class="text-xs text-gray-300 select-none">&mdash;</span>
+                                        <span class="text-xs text-gray-300 dark:text-gray-600 select-none">&mdash;</span>
                                     @endif
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5">
+                                <td colspan="6">
                                     <x-empty-state
                                         :title="$search !== '' ? __('Sin resultados para tu búsqueda') : __('No hay usuarios registrados')"
                                         :description="$search !== ''
@@ -197,7 +229,7 @@
                                             <x-slot name="action">
                                                 <a href="{{ route('users.index') }}"
                                                    x-on:click="tableLoading = true"
-                                                   class="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-gray-300 rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest shadow-xs hover:bg-gray-50 transition">
+                                                   class="inline-flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-md font-semibold text-xs text-gray-700 dark:text-gray-200 uppercase tracking-widest shadow-xs hover:bg-gray-50 dark:hover:bg-gray-700 transition">
                                                     {{ __('Limpiar búsqueda') }}
                                                 </a>
                                             </x-slot>
@@ -211,7 +243,7 @@
                 </div>
 
                 @if ($users->hasPages())
-                    <div class="px-6 py-4 border-t border-gray-200" x-on:click="if ($event.target.closest('a')) tableLoading = true">
+                    <div class="px-6 py-4 border-t border-gray-200 dark:border-gray-800" x-on:click="if ($event.target.closest('a')) tableLoading = true">
                         {{ $users->links() }}
                     </div>
                 @endif
@@ -225,10 +257,10 @@
                     @csrf
                     <input type="hidden" name="_modal" value="create-user">
 
-                    <h2 class="text-lg font-medium text-gray-900">
+                    <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
                         {{ __('Nuevo Usuario') }}
                     </h2>
-                    <p class="mt-1 text-sm text-gray-600">
+                    <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
                         {{ __('Completa los datos de acceso y asigna un rol del sistema.') }}
                     </p>
 
@@ -267,7 +299,7 @@
                         <div>
                             <x-input-label for="create_role" :value="__('Rol')" />
                             <select id="create_role" name="role" required
-                                    class="mt-1 block w-full border-gray-300 focus:border-gray-900 focus:ring-gray-900 rounded-md shadow-sm">
+                                    class="mt-1 block w-full bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-gray-900 dark:text-gray-100 focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-indigo-500 dark:focus:ring-indigo-400 rounded-md shadow-sm">
                                 <option value="">Selecciona un rol...</option>
                                 @foreach ($roles as $role)
                                     <option value="{{ $role->name }}"
@@ -285,7 +317,7 @@
                         <div>
                             <x-input-label for="create_status" :value="__('Estatus')" />
                             <select id="create_status" name="status" required
-                                    class="mt-1 block w-full border-gray-300 focus:border-gray-900 focus:ring-gray-900 rounded-md shadow-sm">
+                                    class="mt-1 block w-full bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-gray-900 dark:text-gray-100 focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-indigo-500 dark:focus:ring-indigo-400 rounded-md shadow-sm">
                                 @foreach ($statuses as $status)
                                     <option value="{{ $status->value }}"
                                         @selected(old('_modal') === 'create-user' ? old('status') === $status->value : $status->value === 'activo')>
@@ -312,6 +344,20 @@
                             <x-input-label for="create_password_confirmation" :value="__('Confirmar contraseña')" />
                             <x-text-input id="create_password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" class="mt-1 block w-full" required />
                         </div>
+
+                        <!-- Sucursales permitidas agrupadas por empresa -->
+                        @if ($availableBranches->isNotEmpty())
+                            <div class="sm:col-span-2 pt-2">
+                                @include('users.partials.branch-tree', [
+                                    'branchesByCompany' => $branchesByCompany,
+                                    'branchesVar' => 'createBranches',
+                                    'defaultVar' => 'createDefaultBranch',
+                                ])
+                                @if (old('_modal') === 'create-user')
+                                    <x-input-error :messages="$errors->get('branches')" class="mt-2" />
+                                @endif
+                            </div>
+                        @endif
                     </div>
 
                     <div class="mt-6 flex justify-end gap-3">
@@ -334,11 +380,12 @@
                     @method('PUT')
                     <input type="hidden" name="_modal" value="edit-user">
                     <input type="hidden" name="user_id" x-model="editUser.id">
+                    <input type="hidden" name="_sync_branches" value="1">
 
-                    <h2 class="text-lg font-medium text-gray-900">
+                    <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
                         {{ __('Editar Usuario') }}
                     </h2>
-                    <p class="mt-1 text-sm text-gray-600">
+                    <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
                         {{ __('Actualiza la información del usuario. Deja la contraseña en blanco si no deseas cambiarla.') }}
                     </p>
 
@@ -378,7 +425,7 @@
                             <x-input-label for="edit_role" :value="__('Rol')" />
                             <select id="edit_role" name="role" x-model="editUser.role" required
                                     :disabled="String(editUser.id) === String(authUserId)"
-                                    class="mt-1 block w-full border-gray-300 focus:border-gray-900 focus:ring-gray-900 rounded-md shadow-sm disabled:bg-gray-100 disabled:text-gray-500">
+                                    class="mt-1 block w-full bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-gray-900 dark:text-gray-100 focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-indigo-500 dark:focus:ring-indigo-400 rounded-md shadow-sm disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:text-gray-500 dark:disabled:text-gray-400">
                                 <option value="">Selecciona un rol...</option>
                                 @foreach ($roles as $role)
                                     <option value="{{ $role->name }}">{{ $role->name }}</option>
@@ -397,7 +444,7 @@
                             <x-input-label for="edit_status" :value="__('Estatus')" />
                             <select id="edit_status" name="status" x-model="editUser.status" required
                                     :disabled="String(editUser.id) === String(authUserId)"
-                                    class="mt-1 block w-full border-gray-300 focus:border-gray-900 focus:ring-gray-900 rounded-md shadow-sm disabled:bg-gray-100 disabled:text-gray-500">
+                                    class="mt-1 block w-full bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-gray-900 dark:text-gray-100 focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-indigo-500 dark:focus:ring-indigo-400 rounded-md shadow-sm disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:text-gray-500 dark:disabled:text-gray-400">
                                 @foreach ($statuses as $status)
                                     <option value="{{ $status->value }}">{{ $status->label() }}</option>
                                 @endforeach
@@ -424,6 +471,20 @@
                             <x-input-label for="edit_password_confirmation" :value="__('Confirmar contraseña')" />
                             <x-text-input id="edit_password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" class="mt-1 block w-full" />
                         </div>
+
+                        <!-- Sucursales permitidas agrupadas por empresa -->
+                        @if ($availableBranches->isNotEmpty())
+                            <div class="sm:col-span-2 pt-2">
+                                @include('users.partials.branch-tree', [
+                                    'branchesByCompany' => $branchesByCompany,
+                                    'branchesVar' => 'editUser.branches',
+                                    'defaultVar' => 'editUser.default_branch_id',
+                                ])
+                                @if (old('_modal') === 'edit-user')
+                                    <x-input-error :messages="$errors->get('branches')" class="mt-2" />
+                                @endif
+                            </div>
+                        @endif
                     </div>
 
                     <div class="mt-6 flex justify-end gap-3">
@@ -445,13 +506,13 @@
                     @csrf
                     @method('DELETE')
 
-                    <h2 class="text-lg font-medium text-gray-900">
+                    <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
                         {{ __('¿Seguro que deseas eliminar este usuario?') }}
                     </h2>
 
-                    <p class="mt-1 text-sm text-gray-600">
+                    <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
                         {{ __('Estás a punto de eliminar permanentemente a') }}
-                        <span class="font-semibold text-gray-900" x-text="deleteUser.name"></span>.
+                        <span class="font-semibold text-gray-900 dark:text-gray-100" x-text="deleteUser.name"></span>.
                         {{ __('Si el usuario ya tiene actividad y solo deseas desactivar su acceso, cancela y cámbialo a estatus Baja.') }}
                     </p>
 

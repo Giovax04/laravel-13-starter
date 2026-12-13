@@ -4,7 +4,7 @@
 ])
 
 <div {{ $attributes->merge(['class' => 'px-6 py-12 text-center']) }}>
-    <div class="mx-auto w-12 h-12 rounded-full bg-gray-100 text-gray-400 flex items-center justify-center">
+    <div class="mx-auto w-12 h-12 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 flex items-center justify-center">
         @isset($icon)
             {{ $icon }}
         @else
@@ -14,12 +14,12 @@
         @endisset
     </div>
 
-    <h3 class="mt-3 text-sm font-semibold text-gray-900">
+    <h3 class="mt-3 text-sm font-semibold text-gray-900 dark:text-gray-100">
         {{ $title }}
     </h3>
 
     @if ($description)
-        <p class="mt-1 text-sm text-gray-500 max-w-md mx-auto">
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto">
             {{ $description }}
         </p>
     @endif

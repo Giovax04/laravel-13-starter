@@ -18,10 +18,10 @@ Para mantener velocidad y orden sin burocracia innecesaria, el desarrollo se org
 ## 2. Arquitectura de Ramas y Ciclo de Versiones
 
 ```text
-main (Estable / Producción: v1.0.0 ───────────────────────────────────► v1.1.0)
+main (Estable / Producción: v1.0.0 ──► v1.1.0 ────────────────────────► v1.2.0)
   ▲                                                                       │
   │                                                             Pull Request final
-pruebas (Integración: ──────────► 1.1.0-beta.1 ──► 1.1.0-beta.2 ──► 1.1.0-rc.1)
+pruebas (Integración: ──────────► 1.2.0-beta.1 ──► 1.2.0-beta.N ──► 1.2.0-rc.1)
   ▲                      ▲                        ▲
   │                      │                        │
 feature/tarea-1        feature/tarea-2          fix/ajuste-rc      (Trabajo diario)
@@ -75,12 +75,13 @@ Para optimizar precisión y consumo de tokens en IDEs (PhpStorm / JetBrains AI /
 2. **`feature/ui-shell-sidebar`:** Nuevo layout estilo panel empresarial (inspirado en Mercado Pago Gestión) con **Topbar fija**, **Sidebar izquierdo colapsable con scroll independiente y subniveles desplegables**, `<x-breadcrumbs>` y notificaciones `<x-toast>` globales.
 3. **`feature/ui-crud-acciones-y-loadings`:** Componentes `<x-table-skeleton>` (para búsquedas/paginación), `<x-empty-state>`, bloqueo anti-doble clic con spinner en formularios, botones de acción con íconos SVG en **Usuarios**, **Roles** y **Perfil**, y creación/actualización de las skills `laravel-starter-ui` y `laravel-starter-crud`.
 
-### `v1.2.0` — Núcleo Organizacional Común y Motor de Módulos Activables
+### `v1.2.0` — Núcleo Organizacional Común y Motor de Módulos Activables *(Completado)*
 Base compartida para cualquier giro (Intranet corporativa, PyME comercial o interfaz satélite de ERP):
-1. **`feature/empresa-y-modulos`:** Tabla `companies` y panel de activación de módulos (`hr`, `commercial`, `treasury`, `erp_sync`) con middleware `module:<clave>`.
-2. **`feature/sucursales`:** Tabla `branches`, relación `branch_user`, middleware de contexto y selector rápido de sucursal en Topbar.
-3. **`feature/departamentos`:** Catálogo de áreas/departamentos organizacionales.
-4. **`feature/empleados`:** Expediente base (`employees`) con puesto, fecha de ingreso (`hire_date`), jefe directo (`manager_id`) y vínculo opcional (`nullable`) con `users`.
+1. **`feature/ui-dark-mode`:** Modo oscuro nativo con Tailwind CSS v4 (`@custom-variant dark`), inicialización sin parpadeo (`<x-theme-init />`) y selector Sol/Luna (`<x-theme-toggle />`).
+2. **`feature/empresa-y-modulos`:** CRUD multi-empresa (`companies`) con tabla paginada, alta en modal, ficha completa de configuración, estatus `Activa` / `Inactiva`, eliminación física protegida si está vacía, clave ERP (`code`), datos fiscales (`legal_name`, `trade_name`, `tax_id`), parámetros financieros (`default_payment_method` / `FormaPago` con selector nativo móvil, `default_treasury_account_code` / `CtaDinero`, `currency_code`, `timezone`) y panel de activación de módulos (`hr`, `commercial`, `treasury`, `erp_sync`) con middleware `module:<clave>`.
+3. **`feature/sucursales`:** Tabla `branches` con clave ERP (`code`), relación `branch_user` (`is_default`), middleware de contexto híbrido y selector rápido de sucursal en Topbar (etiqueta informativa con 1 sucursal; desplegable con 2+ sucursales o `SuperAdmin`).
+4. **`feature/departamentos`:** Catálogo de áreas/departamentos organizacionales (`departments`) con clave ERP (`code`) y vínculo opcional a sucursal.
+5. **`feature/empleados`:** Expediente integral (`employees` + `employee_beneficiaries`) con clave ERP (`code`), tipo (`Aspirante` / `Empleado`), nombres separados (`first_name`, `paternal_surname`, `maternal_surname`), identificadores opcionales (`rfc`, `curp`, `nss`), datos personales/bancarios (`gender`, `marital_status`, `birth_date`, `bank_name`, `bank_account`, `payment_method`), contratación/jornada/periodicidad (`Diario`, `Semanal`, `Catorcenal`, `Quincenal`, `Mensual`), fechas y salarios en `decimal` (`contract_type`, `workday_type`, `period_type`, `hire_date`, `termination_date`, `seniority_date`, `daily_salary`, `sdi`), jefe directo (`manager_id`) y vínculo opcional (`nullable`) con `users`.
 
 ### `v1.3.0` — Suite Intranet y Capital Humano (`module:hr`)
 - Saldos de vacaciones por antigüedad (`vacation_balances`), solicitudes de vacaciones/permisos (`leave_requests`), motor polimórfico de aprobaciones (`approval_requests`) y comunicados internos.
