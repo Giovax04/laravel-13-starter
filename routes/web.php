@@ -4,6 +4,7 @@ use App\Http\Controllers\BranchContextController;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\DepartmentController;
+use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
@@ -99,6 +100,25 @@ Route::middleware('auth')->group(function () {
         Route::delete('/departments/{department}', [DepartmentController::class, 'destroy'])
             ->middleware('permission:departments.delete')
             ->name('departments.destroy');
+    });
+
+    // Módulo de Empleados y Aspirantes
+    Route::middleware('permission:employees.view')->group(function () {
+        Route::get('/employees', [EmployeeController::class, 'index'])->name('employees.index');
+        Route::post('/employees', [EmployeeController::class, 'store'])
+            ->middleware('permission:employees.create')
+            ->name('employees.store');
+        Route::get('/employees/{employee}/edit', [EmployeeController::class, 'edit'])
+            ->name('employees.edit');
+        Route::put('/employees/{employee}', [EmployeeController::class, 'update'])
+            ->middleware('permission:employees.edit')
+            ->name('employees.update');
+        Route::put('/employees/{employee}/beneficiaries', [EmployeeController::class, 'updateBeneficiaries'])
+            ->middleware('permission:employees.edit')
+            ->name('employees.beneficiaries.update');
+        Route::delete('/employees/{employee}', [EmployeeController::class, 'destroy'])
+            ->middleware('permission:employees.delete')
+            ->name('employees.destroy');
     });
 });
 
