@@ -238,6 +238,22 @@ class Employee extends Model
     }
 
     /**
+     * @return HasMany<VacationBalance, $this>
+     */
+    public function vacationBalances(): HasMany
+    {
+        return $this->hasMany(VacationBalance::class)->orderByDesc('service_year');
+    }
+
+    /**
+     * @return HasMany<LeaveRequest, $this>
+     */
+    public function leaveRequests(): HasMany
+    {
+        return $this->hasMany(LeaveRequest::class);
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function createdBy(): BelongsTo

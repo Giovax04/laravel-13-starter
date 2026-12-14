@@ -143,6 +143,30 @@ class Company extends Model
     }
 
     /**
+     * @return HasMany<Holiday, $this>
+     */
+    public function holidays(): HasMany
+    {
+        return $this->hasMany(Holiday::class);
+    }
+
+    /**
+     * @return HasMany<VacationBalance, $this>
+     */
+    public function vacationBalances(): HasMany
+    {
+        return $this->hasMany(VacationBalance::class);
+    }
+
+    /**
+     * @return HasMany<LeaveRequest, $this>
+     */
+    public function leaveRequests(): HasMany
+    {
+        return $this->hasMany(LeaveRequest::class);
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function createdBy(): BelongsTo

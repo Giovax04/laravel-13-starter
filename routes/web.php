@@ -6,6 +6,8 @@ use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\HolidayController;
+use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
@@ -135,6 +137,39 @@ Route::middleware('auth')->group(function () {
                 ->name('approvals.decide');
             Route::put('/approvals/{approval}/cancel', [ApprovalRequestController::class, 'cancel'])
                 ->name('approvals.cancel');
+        });
+
+        // Días Festivos
+        Route::middleware('permission:holidays.view')->group(function () {
+            Route::get('/holidays', [HolidayController::class, 'index'])->name('holidays.index');
+            Route::post('/holidays/seed-official', [HolidayController::class, 'seedOfficial'])
+                ->middleware('permission:holidays.create')
+                ->name('holidays.seed-official');
+            Route::post('/holidays', [HolidayController::class, 'store'])
+                ->middleware('permission:holidays.create')
+                ->name('holidays.store');
+            Route::put('/holidays/{holiday}', [HolidayController::class, 'update'])
+                ->middleware('permission:holidays.edit')
+                ->name('holidays.update');
+            Route::delete('/holidays/{holiday}', [HolidayController::class, 'destroy'])
+                ->middleware('permission:holidays.delete')
+                ->name('holidays.destroy');
+        });
+
+        // Vacaciones, Permisos y Saldos por Antigüedad
+        Route::middleware('permission:leaves.view')->group(function () {
+            Route::get('/leaves', [LeaveRequestController::class, 'index'])->name('leaves.index');
+            Route::post('/leaves/balances/sync', [LeaveRequestController::class, 'syncBalances'])
+                ->middleware('permission:leaves.edit')
+                ->name('leaves.balances.sync');
+            Route::put('/leaves/balances/{balance}', [LeaveRequestController::class, 'updateBalance'])
+                ->middleware('permission:leaves.edit')
+                ->name('leaves.balances.update');
+            Route::post('/leaves', [LeaveRequestController::class, 'store'])
+                ->middleware('permission:leaves.create')
+                ->name('leaves.store');
+            Route::put('/leaves/{leave}/cancel', [LeaveRequestController::class, 'cancel'])
+                ->name('leaves.cancel');
         });
     });
 });
