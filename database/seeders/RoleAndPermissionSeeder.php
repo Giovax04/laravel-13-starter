@@ -73,6 +73,18 @@ class RoleAndPermissionSeeder extends Seeder
         'approvals.create',
         'approvals.approve',
         'approvals.cancel',
+
+        // Días Festivos (module:hr)
+        'holidays.view',
+        'holidays.create',
+        'holidays.edit',
+        'holidays.delete',
+
+        // Vacaciones y Permisos (module:hr)
+        'leaves.view',
+        'leaves.create',
+        'leaves.edit',
+        'leaves.cancel',
     ];
 
     public function run(): void

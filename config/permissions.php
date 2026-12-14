@@ -9,6 +9,8 @@ return [
         'departments' => 'Departamentos',
         'employees' => 'Empleados y Aspirantes',
         'approvals' => 'Bandeja de Aprobaciones',
+        'holidays' => 'Días Festivos',
+        'leaves' => 'Vacaciones y Permisos',
     ],
 
     'actions' => [
