@@ -1,13 +1,19 @@
 <?php
 
+use App\Http\Controllers\AnnouncementController;
+use App\Http\Controllers\ApprovalRequestController;
 use App\Http\Controllers\BranchContextController;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\DepartmentController;
+use App\Http\Controllers\DocumentSeriesController;
 use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\HolidayController;
+use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\WorkScheduleController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -119,6 +125,99 @@ Route::middleware('auth')->group(function () {
         Route::delete('/employees/{employee}', [EmployeeController::class, 'destroy'])
             ->middleware('permission:employees.delete')
             ->name('employees.destroy');
+    });
+
+    // Módulo de Series y Folios Personalizables
+    Route::middleware('permission:series.view')->group(function () {
+        Route::get('/document-series', [DocumentSeriesController::class, 'index'])->name('series.index');
+        Route::post('/document-series', [DocumentSeriesController::class, 'store'])
+            ->middleware('permission:series.create')
+            ->name('series.store');
+        Route::put('/document-series/{series}', [DocumentSeriesController::class, 'update'])
+            ->middleware('permission:series.edit')
+            ->name('series.update');
+        Route::delete('/document-series/{series}', [DocumentSeriesController::class, 'destroy'])
+            ->middleware('permission:series.delete')
+            ->name('series.destroy');
+    });
+
+    // Suite Capital Humano e Intranet (module:hr)
+    Route::middleware('module:hr')->group(function () {
+        // Bandeja y Motor de Aprobaciones
+        Route::middleware('permission:approvals.view')->group(function () {
+            Route::get('/approvals', [ApprovalRequestController::class, 'index'])->name('approvals.index');
+            Route::post('/approvals', [ApprovalRequestController::class, 'store'])
+                ->middleware('permission:approvals.create')
+                ->name('approvals.store');
+            Route::put('/approvals/{approval}/decide', [ApprovalRequestController::class, 'decide'])
+                ->middleware('permission:approvals.approve')
+                ->name('approvals.decide');
+            Route::put('/approvals/{approval}/cancel', [ApprovalRequestController::class, 'cancel'])
+                ->name('approvals.cancel');
+        });
+
+        // Jornadas y Días de Descanso
+        Route::middleware('permission:schedules.view')->group(function () {
+            Route::get('/schedules', [WorkScheduleController::class, 'index'])->name('schedules.index');
+            Route::post('/schedules', [WorkScheduleController::class, 'store'])
+                ->middleware('permission:schedules.create')
+                ->name('schedules.store');
+            Route::put('/schedules/{schedule}', [WorkScheduleController::class, 'update'])
+                ->middleware('permission:schedules.edit')
+                ->name('schedules.update');
+            Route::delete('/schedules/{schedule}', [WorkScheduleController::class, 'destroy'])
+                ->middleware('permission:schedules.delete')
+                ->name('schedules.destroy');
+        });
+
+        // Días Festivos
+        Route::middleware('permission:holidays.view')->group(function () {
+            Route::get('/holidays', [HolidayController::class, 'index'])->name('holidays.index');
+            Route::post('/holidays/seed-official', [HolidayController::class, 'seedOfficial'])
+                ->middleware('permission:holidays.create')
+                ->name('holidays.seed-official');
+            Route::post('/holidays', [HolidayController::class, 'store'])
+                ->middleware('permission:holidays.create')
+                ->name('holidays.store');
+            Route::put('/holidays/{holiday}', [HolidayController::class, 'update'])
+                ->middleware('permission:holidays.edit')
+                ->name('holidays.update');
+            Route::delete('/holidays/{holiday}', [HolidayController::class, 'destroy'])
+                ->middleware('permission:holidays.delete')
+                ->name('holidays.destroy');
+        });
+
+        // Vacaciones, Permisos y Saldos por Antigüedad
+        Route::middleware('permission:leaves.view')->group(function () {
+            Route::get('/leaves', [LeaveRequestController::class, 'index'])->name('leaves.index');
+            Route::post('/leaves/balances/sync', [LeaveRequestController::class, 'syncBalances'])
+                ->middleware('permission:leaves.adjust_balance')
+                ->name('leaves.balances.sync');
+            Route::put('/leaves/balances/{balance}', [LeaveRequestController::class, 'updateBalance'])
+                ->middleware('permission:leaves.adjust_balance')
+                ->name('leaves.balances.update');
+            Route::post('/leaves', [LeaveRequestController::class, 'store'])
+                ->middleware('permission:leaves.create')
+                ->name('leaves.store');
+            Route::get('/leaves/{leave}/pdf', [LeaveRequestController::class, 'downloadPdf'])
+                ->name('leaves.pdf');
+            Route::put('/leaves/{leave}/cancel', [LeaveRequestController::class, 'cancel'])
+                ->name('leaves.cancel');
+        });
+
+        // Comunicados Internos
+        Route::middleware('permission:announcements.view')->group(function () {
+            Route::get('/announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
+            Route::post('/announcements', [AnnouncementController::class, 'store'])
+                ->middleware('permission:announcements.create')
+                ->name('announcements.store');
+            Route::put('/announcements/{announcement}', [AnnouncementController::class, 'update'])
+                ->middleware('permission:announcements.edit')
+                ->name('announcements.update');
+            Route::delete('/announcements/{announcement}', [AnnouncementController::class, 'destroy'])
+                ->middleware('permission:announcements.delete')
+                ->name('announcements.destroy');
+        });
     });
 });
 

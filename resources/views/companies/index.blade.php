@@ -238,7 +238,7 @@
         <!-- MODAL: CREAR EMPRESA -->
         @can('companies.create')
             <x-modal name="create-company" maxWidth="2xl" :show="$errors->any() && old('_modal') === 'create-company'" focusable>
-                <form method="POST" action="{{ route('companies.store') }}" class="p-6">
+                <form method="POST" action="{{ route('companies.store') }}" enctype="multipart/form-data" class="p-6">
                     @csrf
                     <input type="hidden" name="_modal" value="create-company">
 
@@ -407,6 +407,21 @@
                             />
                             @if (old('_modal') === 'create-company')
                                 <x-input-error :messages="$errors->get('default_treasury_account_code')" class="mt-2" />
+                            @endif
+                        </div>
+
+                        <!-- Logotipo de Empresa -->
+                        <div class="sm:col-span-2">
+                            <x-input-label for="create_company_logo" :value="__('Logotipo para formatos PDF y membretes (PNG, JPG o WEBP, máx. 5 MB)')" />
+                            <input
+                                id="create_company_logo"
+                                name="logo"
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                class="mt-1 block w-full text-sm text-gray-700 dark:text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:uppercase file:tracking-wider file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 dark:file:bg-indigo-500/15 dark:file:text-indigo-300"
+                            >
+                            @if (old('_modal') === 'create-company')
+                                <x-input-error :messages="$errors->get('logo')" class="mt-2" />
                             @endif
                         </div>
                     </div>

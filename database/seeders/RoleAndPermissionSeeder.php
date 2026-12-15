@@ -67,6 +67,43 @@ class RoleAndPermissionSeeder extends Seeder
         'employees.create',
         'employees.edit',
         'employees.delete',
+
+        // Series y Folios de Documentos
+        'series.view',
+        'series.create',
+        'series.edit',
+        'series.delete',
+
+        // Bandeja y Motor de Aprobaciones (module:hr)
+        'approvals.view',
+        'approvals.create',
+        'approvals.approve',
+        'approvals.cancel',
+
+        // Jornadas y Días de Descanso (module:hr)
+        'schedules.view',
+        'schedules.create',
+        'schedules.edit',
+        'schedules.delete',
+
+        // Días Festivos (module:hr)
+        'holidays.view',
+        'holidays.create',
+        'holidays.edit',
+        'holidays.delete',
+
+        // Vacaciones y Permisos (module:hr)
+        'leaves.view',
+        'leaves.create',
+        'leaves.cancel',
+        'leaves.manage_all',
+        'leaves.adjust_balance',
+
+        // Comunicados Internos (module:hr)
+        'announcements.view',
+        'announcements.create',
+        'announcements.edit',
+        'announcements.delete',
     ];
 
     public function run(): void

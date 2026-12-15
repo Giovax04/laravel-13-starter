@@ -33,6 +33,7 @@ class UpdateCompanyRequest extends FormRequest
                 ? Str::upper(trim((string) $this->input('default_treasury_account_code')))
                 : null,
             'is_active' => $this->boolean('is_active', true),
+            'remove_logo' => $this->boolean('remove_logo', false),
         ]);
     }
 
@@ -73,6 +74,8 @@ class UpdateCompanyRequest extends FormRequest
                 'max:20',
                 'regex:/^[A-Z0-9_-]+$/',
             ],
+            'logo' => ['nullable', 'file', 'image', 'mimes:png,jpg,jpeg,webp', 'max:5120'],
+            'remove_logo' => ['nullable', 'boolean'],
             'is_active' => ['required', 'boolean'],
         ];
     }
@@ -96,6 +99,9 @@ class UpdateCompanyRequest extends FormRequest
             'timezone.timezone' => 'La zona horaria seleccionada no es válida.',
             'default_payment_method.in' => 'La forma de pago seleccionada no es válida.',
             'default_treasury_account_code.regex' => 'La clave CtaDinero solo permite letras, números, guiones y guion bajo sin espacios.',
+            'logo.image' => 'El logotipo debe ser un archivo de imagen válido.',
+            'logo.mimes' => 'El logotipo debe estar en formato PNG, JPG o WEBP.',
+            'logo.max' => 'El logotipo no debe superar los 5 MB.',
         ];
     }
 }

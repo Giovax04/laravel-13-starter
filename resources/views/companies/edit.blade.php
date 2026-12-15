@@ -66,7 +66,7 @@
                     </p>
                 </div>
 
-                <form method="POST" action="{{ route('companies.update', $company) }}" class="p-6 space-y-6">
+                <form method="POST" action="{{ route('companies.update', $company) }}" enctype="multipart/form-data" class="p-6 space-y-6">
                     @csrf
                     @method('PUT')
 
@@ -274,6 +274,54 @@
                                     placeholder="Ej. BANCO01"
                                 />
                                 <x-input-error :messages="$errors->get('default_treasury_account_code')" class="mt-2" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Logotipo corporativo para reportes y PDFs -->
+                    <div class="pt-4 border-t border-gray-100 dark:border-gray-800">
+                        <h4 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-4">
+                            {{ __('Identidad Visual y Logotipo para Documentos PDF') }}
+                        </h4>
+
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-5">
+                            <div class="shrink-0">
+                                @if ($company->logoUrl())
+                                    <img
+                                        src="{{ $company->logoUrl() }}"
+                                        alt="{{ $company->trade_name }}"
+                                        class="w-20 h-20 rounded-xl object-contain border border-gray-200 dark:border-gray-700 bg-white p-1.5 shadow-2xs"
+                                    >
+                                @else
+                                    <div class="w-20 h-20 rounded-xl border border-dashed border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 flex items-center justify-center text-xs font-mono text-gray-400 dark:text-gray-500">
+                                        {{ __('Sin logo') }}
+                                    </div>
+                                @endif
+                            </div>
+
+                            <div class="flex-1 space-y-2">
+                                <x-input-label for="edit_company_logo" :value="__('Subir o reemplazar logotipo (PNG, JPG o WEBP, máx. 5 MB)')" />
+                                <input
+                                    id="edit_company_logo"
+                                    name="logo"
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp"
+                                    @disabled(! $canEditCompany)
+                                    class="block w-full text-sm text-gray-700 dark:text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:uppercase file:tracking-wider file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 dark:file:bg-indigo-500/15 dark:file:text-indigo-300 disabled:opacity-60"
+                                >
+                                <x-input-error :messages="$errors->get('logo')" class="mt-2" />
+
+                                @if ($company->logo_path && $canEditCompany)
+                                    <label class="inline-flex items-center gap-2 text-xs text-red-600 dark:text-red-400 cursor-pointer pt-1">
+                                        <input
+                                            type="checkbox"
+                                            name="remove_logo"
+                                            value="1"
+                                            class="rounded border-gray-300 dark:border-gray-700 text-red-600 focus:ring-red-500"
+                                        >
+                                        <span>{{ __('Eliminar logotipo actual al guardar') }}</span>
+                                    </label>
+                                @endif
                             </div>
                         </div>
                     </div>

@@ -12,6 +12,8 @@ use App\Models\Company;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\User;
+use App\Models\VacationBalance;
+use App\Models\WorkSchedule;
 use App\Support\PrivilegeGuard;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -111,7 +113,11 @@ class EmployeeController extends Controller
 
     public function edit(Employee $employee): View
     {
-        $employee->load(['company', 'branch', 'department', 'manager', 'user', 'beneficiaries', 'createdBy', 'updatedBy']);
+        $employee->load(['company', 'branch', 'department', 'workSchedule', 'manager', 'user', 'beneficiaries', 'createdBy', 'updatedBy']);
+
+        if ($employee->company instanceof Company) {
+            WorkSchedule::ensureDefaultsForCompany($employee->company);
+        }
 
         $companies = Company::query()
             ->orderBy('code')
@@ -127,6 +133,13 @@ class EmployeeController extends Controller
             ->orderBy('company_id')
             ->orderBy('name')
             ->get(['id', 'company_id', 'branch_id', 'code', 'name']);
+
+        $workSchedules = WorkSchedule::query()
+            ->where('is_active', true)
+            ->orderBy('company_id')
+            ->orderByDesc('is_default')
+            ->orderBy('name')
+            ->get(['id', 'company_id', 'code', 'name', 'rest_days']);
 
         $managers = Employee::query()
             ->where('id', '!=', $employee->id)
@@ -162,6 +175,7 @@ class EmployeeController extends Controller
             'companies',
             'branches',
             'departments',
+            'workSchedules',
             'managers',
             'linkableUsers',
             'types',
@@ -178,10 +192,19 @@ class EmployeeController extends Controller
 
     public function update(UpdateEmployeeRequest $request, Employee $employee): RedirectResponse
     {
+        $actorId = $request->user()->id;
+
         $employee->update([
             ...$request->validated(),
-            'updated_by' => $request->user()->id,
+            'updated_by' => $actorId,
         ]);
+
+        if (
+            ($employee->type === EmployeeType::Empleado && $employee->status === EmployeeStatus::Activo)
+            || $employee->vacationBalances()->exists()
+        ) {
+            VacationBalance::syncPeriodsForEmployee($employee->fresh(), $actorId);
+        }
 
         return redirect()
             ->route('employees.edit', $employee)

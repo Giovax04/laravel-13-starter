@@ -19,6 +19,8 @@ class DatabaseSeeder extends Seeder
             CompanySeeder::class,
             BranchSeeder::class,
             DepartmentSeeder::class,
+            WorkScheduleSeeder::class,
+            DocumentSeriesSeeder::class,
         ]);
     }
 }

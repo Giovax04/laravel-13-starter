@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 
 #[Fillable([
     'code',
@@ -135,6 +136,62 @@ class Company extends Model
     }
 
     /**
+     * @return HasMany<ApprovalRequest, $this>
+     */
+    public function approvalRequests(): HasMany
+    {
+        return $this->hasMany(ApprovalRequest::class);
+    }
+
+    /**
+     * @return HasMany<Holiday, $this>
+     */
+    public function holidays(): HasMany
+    {
+        return $this->hasMany(Holiday::class);
+    }
+
+    /**
+     * @return HasMany<VacationBalance, $this>
+     */
+    public function vacationBalances(): HasMany
+    {
+        return $this->hasMany(VacationBalance::class);
+    }
+
+    /**
+     * @return HasMany<LeaveRequest, $this>
+     */
+    public function leaveRequests(): HasMany
+    {
+        return $this->hasMany(LeaveRequest::class);
+    }
+
+    /**
+     * @return HasMany<WorkSchedule, $this>
+     */
+    public function workSchedules(): HasMany
+    {
+        return $this->hasMany(WorkSchedule::class);
+    }
+
+    /**
+     * @return HasMany<DocumentSeries, $this>
+     */
+    public function documentSeries(): HasMany
+    {
+        return $this->hasMany(DocumentSeries::class);
+    }
+
+    /**
+     * @return HasMany<Announcement, $this>
+     */
+    public function announcements(): HasMany
+    {
+        return $this->hasMany(Announcement::class);
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function createdBy(): BelongsTo
@@ -153,6 +210,44 @@ class Company extends Model
     public static function flushCache(): void
     {
         Cache::forget(self::CACHE_KEY);
+    }
+
+    /**
+     * URL pública del logotipo de la empresa (adaptada automáticamente al host y puerto de la petición actual).
+     */
+    public function logoUrl(): ?string
+    {
+        if ($this->logo_path === null || trim($this->logo_path) === '') {
+            return null;
+        }
+
+        return asset('storage/'.ltrim($this->logo_path, '/'));
+    }
+
+    /**
+     * Devuelve el logotipo codificado en Base64 Data URI para incrustación directa y segura en DomPDF.
+     */
+    public function logoDataUri(): ?string
+    {
+        if ($this->logo_path === null || trim($this->logo_path) === '') {
+            return null;
+        }
+
+        $disk = Storage::disk('public');
+
+        if (! $disk->exists($this->logo_path)) {
+            return null;
+        }
+
+        $contents = $disk->get($this->logo_path);
+        $extension = strtolower(pathinfo($this->logo_path, PATHINFO_EXTENSION));
+        $mime = match ($extension) {
+            'jpg', 'jpeg' => 'image/jpeg',
+            'webp' => 'image/webp',
+            default => 'image/png',
+        };
+
+        return 'data:'.$mime.';base64,'.base64_encode($contents);
     }
 
     /**
