@@ -13,6 +13,7 @@ return [
         'schedules' => 'Jornadas y Días de Descanso',
         'holidays' => 'Días Festivos',
         'leaves' => 'Vacaciones y Permisos',
+        'announcements' => 'Comunicados Internos',
     ],
 
     'actions' => [

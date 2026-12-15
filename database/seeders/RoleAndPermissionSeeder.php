@@ -98,6 +98,12 @@ class RoleAndPermissionSeeder extends Seeder
         'leaves.cancel',
         'leaves.manage_all',
         'leaves.adjust_balance',
+
+        // Comunicados Internos (module:hr)
+        'announcements.view',
+        'announcements.create',
+        'announcements.edit',
+        'announcements.delete',
     ];
 
     public function run(): void
