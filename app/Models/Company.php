@@ -205,7 +205,7 @@ class Company extends Model
     }
 
     /**
-     * URL pública del logotipo de la empresa (vía symlink public/storage).
+     * URL pública del logotipo de la empresa (adaptada automáticamente al host y puerto de la petición actual).
      */
     public function logoUrl(): ?string
     {
@@ -213,7 +213,7 @@ class Company extends Model
             return null;
         }
 
-        return Storage::disk('public')->url($this->logo_path);
+        return asset('storage/'.ltrim($this->logo_path, '/'));
     }
 
     /**

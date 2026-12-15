@@ -127,24 +127,13 @@
                                         </div>
                                     </td>
                                     <td class="px-6 py-4">
-                                        <div class="flex items-center gap-3">
-                                            @if ($company->logoUrl())
-                                                <img
-                                                    src="{{ $company->logoUrl() }}"
-                                                    alt="{{ $company->trade_name }}"
-                                                    class="w-9 h-9 rounded-lg object-contain border border-gray-200 dark:border-gray-700 bg-white p-0.5 shrink-0"
-                                                >
-                                            @endif
-                                            <div class="min-w-0">
-                                                <div class="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                                                    <a href="{{ route('companies.edit', $company) }}" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-                                                        {{ $company->trade_name }}
-                                                    </a>
-                                                </div>
-                                                <div class="text-xs text-gray-500 dark:text-gray-400 truncate max-w-xs">
-                                                    {{ $company->legal_name }}
-                                                </div>
-                                            </div>
+                                        <div class="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                                            <a href="{{ route('companies.edit', $company) }}" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+                                                {{ $company->trade_name }}
+                                            </a>
+                                        </div>
+                                        <div class="text-xs text-gray-500 dark:text-gray-400 truncate max-w-xs">
+                                            {{ $company->legal_name }}
                                         </div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
@@ -423,7 +412,7 @@
 
                         <!-- Logotipo de Empresa -->
                         <div class="sm:col-span-2">
-                            <x-input-label for="create_company_logo" :value="__('Logotipo para formatos PDF y membretes (PNG, JPG o WEBP, máx. 2 MB)')" />
+                            <x-input-label for="create_company_logo" :value="__('Logotipo para formatos PDF y membretes (PNG, JPG o WEBP, máx. 5 MB)')" />
                             <input
                                 id="create_company_logo"
                                 name="logo"
