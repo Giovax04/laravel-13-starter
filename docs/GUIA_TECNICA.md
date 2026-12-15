@@ -133,8 +133,8 @@ Para evitar credenciales fijas en el repositorio Git y facilitar la reutilizaci�
 
 ### C. Núcleo Organizacional Multi-Empresa (`Company`, `Branch`, `Department`, `Employee`)
 
-1. **Empresas y Motor de Módulos (`CompanyController` + `SystemModule`):**
-   - `companies` almacena clave ERP única (`code`), datos fiscales (`legal_name`, `trade_name`, `tax_id`), valores financieros predeterminados (`default_payment_method` / `FormaPago`, `default_treasury_account_code` / `CtaDinero`, `currency_code`, `timezone`) y `is_active`.
+1. **Empresas, Logotipo y Motor de Módulos (`CompanyController` + `SystemModule`):**
+   - `companies` almacena clave ERP única (`code`), datos fiscales (`legal_name`, `trade_name`, `tax_id`), logotipo opcional (`logo_path` en `Storage::disk('public')` hasta 5 MB con limpieza automática de archivos anteriores e incrustación Base64 segura para DomPDF), valores financieros predeterminados (`default_payment_method` / `FormaPago`, `default_treasury_account_code` / `CtaDinero`, `currency_code`, `timezone`) y `is_active`.
    - `company_modules` habilita o deshabilita por empresa los módulos definidos en `App\Enums\SystemModule` (`hr`, `commercial`, `treasury`, `erp_sync`).
    - La eliminación física de una empresa está protegida por `restrictOnDelete()` y `try / catch (QueryException)`; si ya tiene sucursales, departamentos o empleados asociados, el sistema impide borrarla e invita a desactivarla.
 2. **Sucursales y Contexto Híbrido (`BranchController` + `App\Support\BranchContext`):**
@@ -145,7 +145,23 @@ Para evitar credenciales fijas en el repositorio Git y facilitar la reutilizaci�
    - `departments` define áreas con clave ERP única por empresa (`['company_id', 'code']`) y `branch_id` opcional (`null` para departamentos corporativos generales o vinculado a una sucursal de la misma empresa).
 4. **Expediente de Empleados y Aspirantes (`EmployeeController`):**
    - `employees` y `employee_beneficiaries` gestionan personal y candidatos (`EmployeeType::Empleado` / `Aspirante`, `EmployeeStatus::Activo` / `Inactivo` / `Baja`), normalizando nombres separados (`first_name`, `paternal_surname`, `maternal_surname`), puesto y beneficiarios a mayúsculas.
-   - Incluye validaciones mexicanas opcionales (`rfc`, `curp`, `nss` de 11 dígitos), campos numéricos limpios para teléfono (`7-15` dígitos) y cuenta/CLABE (`bank_account`, `6-18` dígitos), jornada (`workday_type`), periodicidad de pago (`period_type`), salarios en `decimal(12,2)` (`daily_salary`, `sdi`), jefe directo (`manager_id` validado dentro de la misma empresa y sin ciclos directos), vínculo opcional 1-a-1 con `users` y validación de que la suma de porcentajes de beneficiarios no exceda `100%`.
+   - Incluye validaciones mexicanas opcionales (`rfc`, `curp`, `nss` de 11 dígitos), campos numéricos limpios para teléfono (`7-15` dígitos) y cuenta/CLABE (`bank_account`, `6-18` dígitos), jornada (`workday_type`), esquema de días de descanso (`work_schedule_id`), periodicidad de pago (`period_type`), salarios en `decimal(12,2)` (`daily_salary`, `sdi`), jefe directo (`manager_id` validado dentro de la misma empresa y sin ciclos directos), vínculo opcional 1-a-1 con `users` y validación de que la suma de porcentajes de beneficiarios no exceda `100%`.
+5. **Series y Folios Personalizables (`DocumentSeriesController`):**
+   - `document_series` permite personalizar por empresa o por sucursal el prefijo, separador, formato de año (`none`, `2`, `4`), longitud de dígitos (`3..8`) y consecutivo actual (`current_number`) para cada `DocumentType` (`approvals`, `leaves`, y futuros documentos comerciales/financieros), reservando folios atómicamente con `lockForUpdate()`.
+
+### D. Suite Capital Humano e Intranet (`module:hr`)
+
+Todos los endpoints y menús de esta suite están protegidos por el middleware `module:hr` (`EnsureModuleIsEnabled`) y la directiva `@module('hr')`:
+
+1. **Motor Polimórfico de Aprobaciones (`ApprovalRequestController` + `App\Contracts\Approvable`):**
+   - `approval_requests` gestiona solicitudes internas y documentos polimórficos (`LeaveRequest`), canalizando automáticamente al usuario activo del jefe directo (`manager_id`), impidiendo la auto-aprobación (salvo `SuperAdmin`), exigiendo motivo al rechazar y mostrando el desglose día por día en los modales de revisión.
+2. **Jornadas (`WorkScheduleController`) y Días Festivos (`HolidayController`):**
+   - `work_schedules` define los días de descanso semanal (`0 = Domingo ... 6 = Sábado`) por esquema laboral; `holidays` administra días inhábiles generales o por sucursal e incluye carga idempotente de festivos oficiales de México (Art. 74 LFT).
+3. **Vacaciones, Permisos, Kardex y PDF (`LeaveRequestController`):**
+   - `vacation_balances` y `vacation_balance_movements` generan todos los periodos anuales devengados conforme al Art. 76 LFT (*Vacaciones Dignas*), limpiando periodos sobrantes intactos si se corrige la antigüedad y registrando un Kardex inmutable por cada apertura, ajuste manual (con motivo obligatorio), reserva, aprobación o devolución.
+   - Aísla estrictamente el autoservicio del colaborador (`leaves.view`, `leaves.create`, `leaves.cancel`) respecto a la gestión de terceros (`leaves.manage_all`) y al ajuste de saldos (`leaves.adjust_balance`), incluye calendario mensual responsivo y genera el formato oficial en PDF con `barryvdh/laravel-dompdf` (`GET /leaves/{leave}/pdf`).
+4. **Comunicados Internos (`AnnouncementController`):**
+   - `announcements` publica avisos generales o por sucursal con nivel (`Informativo`, `Importante`, `Urgente`), fijado y vigencias (`published_at` / `expires_at`), filtrando automáticamente avisos vencidos o programados para lectores sin permisos de edición.
 
 ---
 
@@ -181,13 +197,18 @@ Todas las pruebas usan nombres descriptivos en español con el atributo `#[Test]
 | **Perfil** | El `SuperAdmin` no puede eliminar su cuenta aunque el borrado esté habilitado. El perfil ignora `username` y `status` enviados a la fuerza y normaliza el correo. |
 | **Seeder** | Idempotencia (un solo `SuperAdmin`, dos roles). No pisa permisos quitados al rol `Administrador`. No promueve a un usuario existente con el mismo `username`. Rechaza un `SUPERADMIN_USERNAME` de más de 10 caracteres. |
 
-### Suites de Layout y Núcleo Organizacional (`v1.1.0` – `v1.2.0`)
+### Suites de Layout, Núcleo Organizacional y Capital Humano (`v1.1.0` – `v1.3.0`)
 
 - `AppShellLayoutTest`: verifica el renderizado del App Shell lateral, migas de pan, toasts, componentes de tema oscuro (`<x-theme-init />` y `<x-theme-toggle />`) y pie de página con `config('app.version')`.
 - `CompanyAndModulesTest`: CRUD multi-empresa, unicidad de clave ERP y RFC, bloqueo de eliminación con registros hijos, activación/desactivación de módulos por empresa, middleware `module:<clave>` y directiva `@module`.
 - `BranchesAndContextTest`: CRUD de sucursales, unicidad de matriz por empresa, árbol de asignación de sucursales en Usuarios con `PrivilegeGuard`, cambio de sucursal activa en sesión y aislamiento de contexto entre usuarios.
 - `DepartmentsCrudTest`: CRUD de departamentos generales y por sucursal, validación cruzada empresa-sucursal y protección de permisos.
 - `EmployeesCrudTest`: alta rápida en modal y edición integral de empleados/aspirantes, normalización a mayúsculas, validaciones numéricas (`nss`, `phone`, `bank_account` hasta 18 dígitos), jornada/periodicidad, vínculo con `users` y tope `100%` en beneficiarios.
+- `ApprovalRequestsTest`: bandeja y motor polimórfico `Approvable`, canalización a jefe directo, bloqueo de auto-aprobación, aislamiento de visibilidad y protección `module:hr`.
+- `HolidaysAndLeavesTest`: días festivos con carga idempotente oficial MX, tabla LFT de vacaciones, descuento de descansos/festivos y sincronización bidireccional con aprobaciones.
+- `WorkSchedulesAndKardexTest`: esquemas personalizados de días de descanso, separación estricta de permisos (`leaves.manage_all` y `leaves.adjust_balance`), periodos anuales, recálculo por antigüedad y Kardex inmutable.
+- `DocumentSeriesLogoAndPdfTest`: series y folios personalizados por empresa y sucursal, subida/reemplazo/eliminación de logotipo en `Storage::disk('public')` y descarga segura de solicitud en PDF (`DomPDF`).
+- `AnnouncementsCrudTest`: CRUD de comunicados internos, prioridades, filtrado por vigencia/sucursal y protección `module:hr`.
 
 ### Pruebas de Breeze adaptadas (`tests/Feature/Auth/`)
 

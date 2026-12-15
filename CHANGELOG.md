@@ -5,6 +5,24 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.3.0] - 2026-12-15
+
+### Agregado
+- **Motor polimórfico y Bandeja de Aprobaciones (`approval_requests` + contrato `Approvable`, `module:hr`):** canalización automática al usuario del jefe directo (`manager_id`), prevención de auto-aprobación (salvo `SuperAdmin`), rechazo con motivo obligatorio, aislamiento de visibilidad por usuario/sucursal y desglose visual día por día del periodo solicitado al revisar o aprobar.
+- **Módulo de Días Festivos e Inhábiles (`holidays`, `module:hr`):** catálogo por empresa o sucursal con botón idempotente **"Cargar oficiales MX"** conforme al Art. 74 de la LFT (incluyendo el 1 de octubre cada 6 años).
+- **Módulo de Jornadas y Días de Descanso (`work_schedules` + `WorkScheduleSeeder`, `module:hr`):** esquemas configurables de descanso semanal (`Lun` a `Dom` y horario referencial) asignables en el expediente de **Empleados** (`work_schedule_id`), con precarga estándar `LUN-SAB` y `LUN-VIE`.
+- **Módulo de Vacaciones, Permisos, Periodos LFT con Kardex y Calendario (`vacation_balances`, `vacation_balance_movements`, `leave_requests`, `module:hr`):**
+  - Generación automática de periodos anuales por antigüedad conforme al Art. 76 de la LFT (*Vacaciones Dignas*), limpieza inteligente de periodos sobrantes intactos al corregir antigüedad y **Kardex inmutable** de movimientos con motivo obligatorio en ajustes manuales.
+  - Separación estricta de permisos de autoservicio (`leaves.view`, `leaves.create`, `leaves.cancel` aislados al propio colaborador) frente a gestión de terceros (`leaves.manage_all`) y ajustes de saldo (`leaves.adjust_balance`).
+  - Vista previa interactiva día por día (*Hábil*, *Descanso*, *Festivo*) al solicitar ausencias y pestaña **Calendario Mensual** responsiva sin desborde en pantallas móviles.
+- **Motor Central de Series y Folios Personalizables (`document_series` + `DocumentSeriesSeeder`):** configuración por empresa o por sucursal de prefijo, separador, año (ninguno, 2 o 4 dígitos), relleno de ceros (3 a 8 dígitos) y consecutivo inicial/actual con bloqueo transaccional `lockForUpdate()` y vista previa en vivo.
+- **Logotipo Corporativo en Empresas y Formatos PDF (`barryvdh/laravel-dompdf` + `storage:link`):** carga, reemplazo y eliminación automática de `logo_path` (`PNG`, `JPG`, `WEBP` hasta 5 MB en `Storage::disk('public')`) en alta y edición de **Empresas**, y generación de constancia/solicitud de vacaciones y permisos en PDF con membrete, folio personalizado, desglose de días y líneas de firma.
+- **Módulo de Comunicados Internos (`announcements`, `module:hr`):** avisos generales o por sucursal con niveles (`Informativo`, `Importante`, `Urgente`), fijado y vigencia (`published_at` / `expires_at`).
+- Nuevas suites de pruebas automatizadas: `ApprovalRequestsTest`, `HolidaysAndLeavesTest`, `WorkSchedulesAndKardexTest`, `DocumentSeriesLogoAndPdfTest` y `AnnouncementsCrudTest`.
+
+### Cambiado
+- Actualización de `README.md`, `docs/GUIA_TECNICA.md` y `docs/FLUJO_Y_ROADMAP.md` al cierre estable `v1.3.0`.
+
 ## [1.2.0] - 2026-12-13
 
 ### Agregado
