@@ -127,13 +127,24 @@
                                         </div>
                                     </td>
                                     <td class="px-6 py-4">
-                                        <div class="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                                            <a href="{{ route('companies.edit', $company) }}" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-                                                {{ $company->trade_name }}
-                                            </a>
-                                        </div>
-                                        <div class="text-xs text-gray-500 dark:text-gray-400 truncate max-w-xs">
-                                            {{ $company->legal_name }}
+                                        <div class="flex items-center gap-3">
+                                            @if ($company->logoUrl())
+                                                <img
+                                                    src="{{ $company->logoUrl() }}"
+                                                    alt="{{ $company->trade_name }}"
+                                                    class="w-9 h-9 rounded-lg object-contain border border-gray-200 dark:border-gray-700 bg-white p-0.5 shrink-0"
+                                                >
+                                            @endif
+                                            <div class="min-w-0">
+                                                <div class="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                                                    <a href="{{ route('companies.edit', $company) }}" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+                                                        {{ $company->trade_name }}
+                                                    </a>
+                                                </div>
+                                                <div class="text-xs text-gray-500 dark:text-gray-400 truncate max-w-xs">
+                                                    {{ $company->legal_name }}
+                                                </div>
+                                            </div>
                                         </div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
@@ -238,7 +249,7 @@
         <!-- MODAL: CREAR EMPRESA -->
         @can('companies.create')
             <x-modal name="create-company" maxWidth="2xl" :show="$errors->any() && old('_modal') === 'create-company'" focusable>
-                <form method="POST" action="{{ route('companies.store') }}" class="p-6">
+                <form method="POST" action="{{ route('companies.store') }}" enctype="multipart/form-data" class="p-6">
                     @csrf
                     <input type="hidden" name="_modal" value="create-company">
 
@@ -407,6 +418,21 @@
                             />
                             @if (old('_modal') === 'create-company')
                                 <x-input-error :messages="$errors->get('default_treasury_account_code')" class="mt-2" />
+                            @endif
+                        </div>
+
+                        <!-- Logotipo de Empresa -->
+                        <div class="sm:col-span-2">
+                            <x-input-label for="create_company_logo" :value="__('Logotipo para formatos PDF y membretes (PNG, JPG o WEBP, máx. 2 MB)')" />
+                            <input
+                                id="create_company_logo"
+                                name="logo"
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                class="mt-1 block w-full text-sm text-gray-700 dark:text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:uppercase file:tracking-wider file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 dark:file:bg-indigo-500/15 dark:file:text-indigo-300"
+                            >
+                            @if (old('_modal') === 'create-company')
+                                <x-input-error :messages="$errors->get('logo')" class="mt-2" />
                             @endif
                         </div>
                     </div>

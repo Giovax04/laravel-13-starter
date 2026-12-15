@@ -10,6 +10,8 @@ use App\Models\Company;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class CompanyController extends Controller
@@ -50,9 +52,14 @@ class CompanyController extends Controller
     public function store(StoreCompanyRequest $request): RedirectResponse
     {
         $actorId = $request->user()->id;
+        $attributes = Arr::except($request->validated(), ['logo']);
+
+        if ($request->hasFile('logo')) {
+            $attributes['logo_path'] = $request->file('logo')->store('companies/logos', 'public');
+        }
 
         Company::create([
-            ...$request->validated(),
+            ...$attributes,
             'enabled_modules' => SystemModule::defaultEnabledMap(),
             'created_by' => $actorId,
             'updated_by' => $actorId,
@@ -93,8 +100,21 @@ class CompanyController extends Controller
 
     public function update(UpdateCompanyRequest $request, Company $company): RedirectResponse
     {
+        $validated = $request->validated();
+        $attributes = Arr::except($validated, ['logo', 'remove_logo']);
+
+        if ($request->hasFile('logo')) {
+            if ($company->logo_path !== null) {
+                Storage::disk('public')->delete($company->logo_path);
+            }
+            $attributes['logo_path'] = $request->file('logo')->store('companies/logos', 'public');
+        } elseif (! empty($validated['remove_logo']) && $company->logo_path !== null) {
+            Storage::disk('public')->delete($company->logo_path);
+            $attributes['logo_path'] = null;
+        }
+
         $company->update([
-            ...$request->validated(),
+            ...$attributes,
             'updated_by' => $request->user()->id,
         ]);
 
@@ -127,7 +147,12 @@ class CompanyController extends Controller
     {
         try {
             $deletedId = $company->id;
+            $oldLogoPath = $company->logo_path;
             $company->delete();
+
+            if ($oldLogoPath !== null) {
+                Storage::disk('public')->delete($oldLogoPath);
+            }
 
             if ((int) session('active_company_id') === $deletedId) {
                 session()->forget('active_company_id');

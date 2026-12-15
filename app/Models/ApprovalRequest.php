@@ -4,7 +4,9 @@ namespace App\Models;
 
 use App\Contracts\Approvable;
 use App\Enums\ApprovalStatus;
+use App\Enums\DocumentType;
 use App\Support\PrivilegeGuard;
+use Carbon\CarbonImmutable;
 use Database\Factories\ApprovalRequestFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -120,26 +122,43 @@ class ApprovalRequest extends Model
     }
 
     /**
-     * Genera el siguiente folio consecutivo por empresa (ej. APR-00001).
-     * Diseñado para invocarse dentro de DB::transaction().
+     * Genera el siguiente folio consecutivo usando la serie personalizada de la empresa o sucursal.
      */
-    public static function nextFolioForCompany(int $companyId): string
+    public static function nextFolioForCompany(
+        int $companyId,
+        ?int $branchId = null,
+        DocumentType $documentType = DocumentType::Approvals,
+    ): string {
+        return DocumentSeries::nextFolio($companyId, $branchId, $documentType);
+    }
+
+    /**
+     * Devuelve el desglose día por día (hábil / descanso / festivo) cuando la solicitud corresponde a un periodo de fechas.
+     *
+     * @return list<array{date: string, label: string, state: string, note: string}>
+     */
+    public function dayBreakdown(): array
     {
-        $lastFolio = static::query()
-            ->where('company_id', $companyId)
-            ->lockForUpdate()
-            ->orderByDesc('id')
-            ->value('folio');
+        $meta = is_array($this->metadata) ? $this->metadata : [];
 
-        $nextNumber = 1;
-
-        if (is_string($lastFolio) && preg_match('/^APR-(\d+)$/', $lastFolio, $matches) === 1) {
-            $nextNumber = ((int) $matches[1]) + 1;
-        } elseif ($lastFolio !== null) {
-            $nextNumber = static::query()->where('company_id', $companyId)->count() + 1;
+        if (isset($meta['breakdown']) && is_array($meta['breakdown']) && $meta['breakdown'] !== []) {
+            return $meta['breakdown'];
         }
 
-        return sprintf('APR-%05d', $nextNumber);
+        if (isset($meta['start_date'], $meta['end_date']) && is_string($meta['start_date']) && is_string($meta['end_date'])) {
+            $this->loadMissing('employee.workSchedule');
+            $restDays = $this->employee instanceof Employee ? $this->employee->effectiveRestDays() : [0];
+
+            return LeaveRequest::buildBreakdownItems(
+                (int) $this->company_id,
+                $this->branch_id !== null ? (int) $this->branch_id : null,
+                CarbonImmutable::parse($meta['start_date']),
+                CarbonImmutable::parse($meta['end_date']),
+                $restDays,
+            );
+        }
+
+        return [];
     }
 
     /**
@@ -150,6 +169,7 @@ class ApprovalRequest extends Model
      *     branch_id?: int|null,
      *     employee_id?: int|null,
      *     module_key?: string,
+     *     document_type?: DocumentType,
      *     title: string,
      *     summary?: string|null,
      *     metadata?: array<string, mixed>|null,
@@ -161,15 +181,19 @@ class ApprovalRequest extends Model
     {
         return DB::transaction(static function () use ($approvable, $attributes): self {
             $companyId = (int) $attributes['company_id'];
+            $branchId = isset($attributes['branch_id']) && $attributes['branch_id'] !== null
+                ? (int) $attributes['branch_id']
+                : null;
+            $docType = $attributes['document_type'] ?? DocumentType::Approvals;
 
             return static::create([
                 'company_id' => $companyId,
-                'branch_id' => $attributes['branch_id'] ?? null,
+                'branch_id' => $branchId,
                 'employee_id' => $attributes['employee_id'] ?? null,
                 'approvable_type' => $approvable->getMorphClass(),
                 'approvable_id' => $approvable->getKey(),
                 'module_key' => $attributes['module_key'] ?? 'hr',
-                'folio' => static::nextFolioForCompany($companyId),
+                'folio' => static::nextFolioForCompany($companyId, $branchId, $docType),
                 'title' => $attributes['title'],
                 'summary' => $attributes['summary'] ?? null,
                 'metadata' => $attributes['metadata'] ?? null,

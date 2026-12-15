@@ -8,6 +8,7 @@ return [
         'branches' => 'Sucursales',
         'departments' => 'Departamentos',
         'employees' => 'Empleados y Aspirantes',
+        'series' => 'Series y Folios de Documentos',
         'approvals' => 'Bandeja de Aprobaciones',
         'schedules' => 'Jornadas y Días de Descanso',
         'holidays' => 'Días Festivos',
