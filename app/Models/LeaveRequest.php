@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Contracts\Approvable;
 use App\Enums\ApprovalStatus;
 use App\Enums\LeaveType;
+use App\Enums\VacationMovementType;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Database\Factories\LeaveRequestFactory;
@@ -106,13 +107,17 @@ class LeaveRequest extends Model implements Approvable
     }
 
     /**
-     * Calcula los días hábiles computables entre dos fechas (excluyendo domingos y días festivos de la empresa/sucursal).
+     * Calcula los días hábiles computables entre dos fechas excluyendo los días de descanso del colaborador
+     * y los días festivos aplicables a su empresa o sucursal.
+     *
+     * @param  list<int>  $restDays  Días de descanso (0 = Domingo ... 6 = Sábado)
      */
     public static function calculateBusinessDays(
         int $companyId,
         ?int $branchId,
         CarbonInterface $startDate,
         CarbonInterface $endDate,
+        array $restDays = [0],
     ): int {
         $start = CarbonImmutable::instance($startDate)->startOfDay();
         $end = CarbonImmutable::instance($endDate)->startOfDay();
@@ -120,6 +125,8 @@ class LeaveRequest extends Model implements Approvable
         if ($end->lessThan($start)) {
             return 0;
         }
+
+        $normalizedRest = $restDays !== [] ? array_map('intval', $restDays) : [0];
 
         $holidayDates = Holiday::query()
             ->where('company_id', $companyId)
@@ -140,7 +147,10 @@ class LeaveRequest extends Model implements Approvable
         $cursor = $start;
 
         while ($cursor->lessThanOrEqualTo($end)) {
-            if (! $cursor->isSunday() && ! $holidayDates->has($cursor->format('Y-m-d'))) {
+            $isRestDay = in_array($cursor->dayOfWeek, $normalizedRest, true);
+            $isHoliday = $holidayDates->has($cursor->format('Y-m-d'));
+
+            if (! $isRestDay && ! $isHoliday) {
                 $days++;
             }
 
@@ -190,6 +200,21 @@ class LeaveRequest extends Model implements Approvable
                     'taken_days' => round((float) $balance->taken_days + $days, 2),
                     'updated_by' => $approvalRequest->decided_by,
                 ]);
+                $balance->refresh();
+
+                $balance->recordMovement(
+                    VacationMovementType::ConsumoAprobado,
+                    0.0,
+                    sprintf(
+                        'Solicitud %s aprobada (%s al %s): %s días confirmados como tomados.',
+                        $approvalRequest->folio,
+                        $this->start_date->format('d/m/Y'),
+                        $this->end_date->format('d/m/Y'),
+                        number_format($days, 2)
+                    ),
+                    $approvalRequest->decided_by,
+                    $this->id,
+                );
             }
         }
     }
@@ -202,7 +227,10 @@ class LeaveRequest extends Model implements Approvable
             'decided_at' => $approvalRequest->decided_at ?? now(),
         ]);
 
-        $this->releaseReservedPendingDays($approvalRequest->decided_by);
+        $this->releaseReservedPendingDays(
+            $approvalRequest->decided_by,
+            sprintf('Devolución por rechazo de solicitud %s.', $approvalRequest->folio)
+        );
     }
 
     public function onApprovalCancelled(ApprovalRequest $approvalRequest): void
@@ -213,10 +241,17 @@ class LeaveRequest extends Model implements Approvable
             'decided_at' => $approvalRequest->decided_at ?? now(),
         ]);
 
-        $this->releaseReservedPendingDays($approvalRequest->decided_by);
+        $folioText = $approvalRequest->folio !== null && $approvalRequest->folio !== ''
+            ? ' '.$approvalRequest->folio
+            : '';
+
+        $this->releaseReservedPendingDays(
+            $approvalRequest->decided_by,
+            sprintf('Devolución por cancelación de solicitud%s.', $folioText)
+        );
     }
 
-    private function releaseReservedPendingDays(?int $actorId = null): void
+    private function releaseReservedPendingDays(?int $actorId, string $reason): void
     {
         if (! $this->type->deductsVacation() || $this->vacation_balance_id === null) {
             return;
@@ -232,6 +267,15 @@ class LeaveRequest extends Model implements Approvable
                 'pending_days' => max(0, round((float) $balance->pending_days - $days, 2)),
                 'updated_by' => $actorId,
             ]);
+            $balance->refresh();
+
+            $balance->recordMovement(
+                VacationMovementType::Liberacion,
+                $days,
+                $reason,
+                $actorId,
+                $this->id,
+            );
         }
     }
 }

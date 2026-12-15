@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'company_id',
     'branch_id',
     'department_id',
+    'work_schedule_id',
     'user_id',
     'manager_id',
     'code',
@@ -203,6 +204,41 @@ class Employee extends Model
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
+    }
+
+    /**
+     * @return BelongsTo<WorkSchedule, $this>
+     */
+    public function workSchedule(): BelongsTo
+    {
+        return $this->belongsTo(WorkSchedule::class);
+    }
+
+    /**
+     * Devuelve los días de descanso aplicables al empleado (0 = Domingo ... 6 = Sábado).
+     * Si no tiene esquema asignado, aplica el esquema predeterminado de su empresa o Domingo [0].
+     *
+     * @return list<int>
+     */
+    public function effectiveRestDays(): array
+    {
+        $this->loadMissing('workSchedule');
+
+        if ($this->workSchedule instanceof WorkSchedule && $this->workSchedule->is_active) {
+            return $this->workSchedule->normalizedRestDays();
+        }
+
+        $defaultSchedule = WorkSchedule::query()
+            ->where('company_id', $this->company_id)
+            ->where('is_active', true)
+            ->where('is_default', true)
+            ->first();
+
+        if ($defaultSchedule instanceof WorkSchedule) {
+            return $defaultSchedule->normalizedRestDays();
+        }
+
+        return [0];
     }
 
     /**

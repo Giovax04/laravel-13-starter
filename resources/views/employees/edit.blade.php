@@ -29,6 +29,15 @@
         ->values()
         ->all();
 
+    $schedulesForJs = $workSchedules
+        ->map(static fn ($ws) => [
+            'id' => (string) $ws->id,
+            'company_id' => (string) $ws->company_id,
+            'label' => $ws->code.' — '.$ws->name.' ['.$ws->restDaysLabel().']',
+        ])
+        ->values()
+        ->all();
+
     $initialBeneficiaries = old('beneficiaries');
     if (! is_array($initialBeneficiaries)) {
         $initialBeneficiaries = $employee->beneficiaries
@@ -105,14 +114,17 @@
                     branchesList: @js($branchesForJs),
                     departmentsList: @js($departmentsForJs),
                     managersList: @js($managersForJs),
+                    schedulesList: @js($schedulesForJs),
                     companyId: @js((string) old('company_id', $employee->company_id)),
                     branchId: @js((string) old('branch_id', $employee->branch_id)),
                     departmentId: @js((string) old('department_id', $employee->department_id ?? '')),
+                    workScheduleId: @js((string) old('work_schedule_id', $employee->work_schedule_id ?? '')),
                     managerId: @js((string) old('manager_id', $employee->manager_id ?? '')),
                     onCompanyChange() {
                         const firstBranch = this.branchesList.find(b => b.company_id === String(this.companyId));
                         this.branchId = firstBranch ? firstBranch.id : '';
                         this.departmentId = '';
+                        this.workScheduleId = '';
                         this.managerId = '';
                     },
                     onBranchChange() {
@@ -563,6 +575,24 @@
                                     @endforeach
                                 </select>
                                 <x-input-error :messages="$errors->get('workday_type')" class="mt-2" />
+                            </div>
+
+                            <!-- Esquema de Días de Descanso (Vacaciones / Calendario) -->
+                            <div>
+                                <x-input-label for="work_schedule_id" :value="__('Días de descanso (Jornada)')" />
+                                <select
+                                    id="work_schedule_id"
+                                    name="work_schedule_id"
+                                    x-model="workScheduleId"
+                                    @disabled(! $canEdit)
+                                    class="mt-1 block w-full bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-gray-900 dark:text-gray-100 focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-indigo-500 dark:focus:ring-indigo-400 rounded-md shadow-sm disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:text-gray-500"
+                                >
+                                    <option value="">{{ __('Predeterminada de la empresa') }}</option>
+                                    <template x-for="ws in schedulesList.filter(item => item.company_id === String(companyId))" :key="ws.id">
+                                        <option :value="ws.id" x-text="ws.label" :selected="ws.id === String(workScheduleId)"></option>
+                                    </template>
+                                </select>
+                                <x-input-error :messages="$errors->get('work_schedule_id')" class="mt-2" />
                             </div>
 
                             <!-- PeriodoTipo (cada cuánto se le paga) -->
