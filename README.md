@@ -22,19 +22,24 @@ Plantilla base limpia y segura para aplicaciones web, comerciales y administrati
   - **Empresas y Módulos Activables (`companies` + `company_modules`):** clave ERP (`code`), RFC, `FormaPago` (`<select>` nativo móvil), `CtaDinero`, estatus `Activa` / `Inactiva`, borrado físico protegido y activación por empresa de suites funcionales (`hr`, `commercial`, `treasury`, `erp_sync`) mediante el middleware `module:<clave>` y la directiva `@module(...)`.
   - **Sucursales y Contexto Operativo (`branches` + `branch_user`):** claves ERP por empresa, matriz única garantizada, asignación de acceso por árbol Empresa → Sucursales en **Usuarios** (`PrivilegeGuard::canAssignBranches`) y selector híbrido `<x-branch-switcher />` en Topbar (`BranchContext`, compacto con icono en móvil).
   - **Departamentos (`departments`) y Expediente de Empleados/Aspirantes (`employees` + `employee_beneficiaries`):** catálogo de áreas generales o por sucursal, expediente laboral/personal/bancario compatible con ERP (`code`, `Empleado`/`Aspirante`, nombres y puesto en mayúsculas, `RFC`/`CURP`/`NSS`, cuenta/CLABE hasta 18 dígitos, jornada, periodicidad `Diario` a `Mensual`, sueldos en `decimal`, jefe directo, vínculo opcional con `users` y beneficiarios con suma validada `<= 100%`).
+  - **Series y Folios Personalizables (`document_series`) + Logotipo para PDFs (`logo_path`):** numeración configurable por empresa o por sucursal (prefijo, separador, año, longitud de ceros y consecutivo inicial) y carga de logotipo corporativo hasta 5 MB en `Storage::disk('public')` con limpieza automática del archivo anterior.
+- **Suite Capital Humano e Intranet (`module:hr`, `v1.3.0`):**
+  - **Motor Polimórfico de Aprobaciones (`approval_requests` + `Approvable`):** canalización automática al jefe directo (`manager_id`), prevención de auto-aprobación, rechazo con motivo obligatorio y desglose día por día al autorizar.
+  - **Jornadas (`work_schedules`), Días Festivos (`holidays`) y Vacaciones/Permisos con Kardex (`vacation_balances` + `vacation_balance_movements` + `leave_requests`):** precarga oficial Art. 74 LFT México, cálculo de periodos anuales Art. 76 LFT (*Vacaciones Dignas*), Kardex inmutable de ajustes y consumos, permisos separados de autoservicio (`leaves.manage_all` y `leaves.adjust_balance`), calendario mensual responsivo y descarga de formato oficial en **PDF (`barryvdh/laravel-dompdf`)** con logotipo, folio y firmas.
+  - **Comunicados Internos (`announcements`):** tablero de avisos por empresa o sucursal con niveles de prioridad, fijados y fechas de vigencia.
 - **Gestión de Usuarios Segura y Transaccional:** operaciones de múltiples pasos envueltas en `DB::transaction`, borrado físico protegido ante llaves foráneas (`QueryException`, sugiriendo cambiar a estatus `Baja` cuando existen registros vinculados), e imposibilidad de cambiar el propio estatus/rol o auto-eliminarse desde Usuarios.
 - **Gestión de Perfil Segura:** `username` de solo lectura, confirmación obligatoria de `current_password` al modificar el correo electrónico propio y auto-eliminación de cuenta controlada por `AUTH_ALLOW_ACCOUNT_DELETION=false`.
 - **Optimizado para Agentes de IA (`.aiignore` + Skills):** reglas de arquitectura sincronizadas en `AGENTS.md` y `CLAUDE.md`, exclusión de indexación innecesaria en `.aiignore` y habilidades especializadas bajo demanda en `.agents/skills/` (`git-release-workflow`, `laravel-starter-ui` y `laravel-starter-crud`).
 - **Versionado Centralizado:** número de versión único en `config('app.version')` (`APP_VERSION` en `.env`) reflejado automáticamente en el pie de página y en el menú lateral, documentado en [`CHANGELOG.md`](CHANGELOG.md).
 - **Seeder Idempotente y Seguro:** `RoleAndPermissionSeeder` puede ejecutarse varias veces sin duplicar datos, no pisa la personalización del rol `Administrador`, nunca promueve a un usuario existente a `SuperAdmin` y valida la configuración del usuario maestro antes de tocar la base de datos.
 - **Localización en Español (`es` / `es_MX`):** Mensajes de validación, interfaz y datos de prueba en español.
-- **Suite de Pruebas Automatizadas:** Pruebas de seguridad (`StarterKitSecurityTest`), layout/UX y modo oscuro (`AppShellLayoutTest`), núcleo organizacional y motor de módulos (`CompanyAndModulesTest`, `BranchesAndContextTest`, `DepartmentsCrudTest`, `EmployeesCrudTest`) y flujos de autenticación/perfil sobre SQLite en memoria.
+- **Suite de Pruebas Automatizadas:** Pruebas de seguridad (`StarterKitSecurityTest`), layout/UX y modo oscuro (`AppShellLayoutTest`), núcleo organizacional, series y PDF (`CompanyAndModulesTest`, `BranchesAndContextTest`, `DepartmentsCrudTest`, `EmployeesCrudTest`, `DocumentSeriesLogoAndPdfTest`), suite de Capital Humano (`ApprovalRequestsTest`, `HolidaysAndLeavesTest`, `WorkSchedulesAndKardexTest`, `AnnouncementsCrudTest`) y flujos de autenticación/perfil sobre SQLite en memoria.
 
 ## Variables de Entorno Clave
 
 | Variable                      | Valor por defecto       | Descripción                                                                                      |
 | ----------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------ |
-| `APP_VERSION`                 | `1.2.0`                 | Versión visible en el pie de página y menú lateral (`config('app.version')`)                     |
+| `APP_VERSION`                 | `1.3.0`                 | Versión visible en el pie de página y menú lateral (`config('app.version')`)                     |
 | `FORWARD_HOST`                | `127.0.0.1`             | Interfaz de red de Docker para `laravel.test` (`0.0.0.0` en `.env` local permite probar en móvil por Wi-Fi) |
 | `AUTH_LOGIN_FIELD`            | `both`                  | Modo de acceso: `both` (correo o usuario), `email` o `username`                                  |
 | `AUTH_ALLOW_REGISTRATION`     | `false`                 | Habilita o deshabilita el registro público (`/register` responde `404` si está desactivado)      |
@@ -87,6 +92,7 @@ docker compose up -d --wait
 
 # 5. Generar clave, migrar con datos iniciales y compilar assets
 docker compose exec laravel.test php artisan key:generate
+docker compose exec laravel.test php artisan storage:link
 docker compose exec laravel.test php artisan migrate --seed
 docker compose exec laravel.test npm install
 docker compose exec laravel.test npm run build
@@ -116,6 +122,7 @@ cp .env.example .env
 
 # 5. Generar clave, migrar con seeders y compilar assets
 ./vendor/bin/sail artisan key:generate
+./vendor/bin/sail artisan storage:link
 ./vendor/bin/sail artisan migrate --seed
 ./vendor/bin/sail npm install
 ./vendor/bin/sail npm run build
@@ -171,6 +178,7 @@ npm install
 # 3. Configurar entorno (ajusta DB_CONNECTION / DB_DATABASE y SUPERADMIN_* en .env)
 cp .env.example .env
 php artisan key:generate
+php artisan storage:link
 
 # 4. Ejecutar migraciones con datos iniciales y compilar assets
 php artisan migrate --seed
