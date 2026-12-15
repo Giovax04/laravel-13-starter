@@ -10,16 +10,14 @@ class UpdateVacationBalanceRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('leaves.edit');
+        return $this->user()->can('leaves.adjust_balance');
     }
 
     protected function prepareForValidation(): void
     {
-        $notes = trim((string) $this->input('notes'));
-
         $this->merge([
             'adjustment_days' => $this->input('adjustment_days', 0),
-            'notes' => $notes !== '' ? $notes : null,
+            'notes' => trim((string) $this->input('notes')),
         ]);
     }
 
@@ -30,7 +28,7 @@ class UpdateVacationBalanceRequest extends FormRequest
     {
         return [
             'adjustment_days' => ['required', 'numeric', 'min:-30', 'max:60'],
-            'notes' => ['nullable', 'string', 'max:255'],
+            'notes' => ['required', 'string', 'min:5', 'max:255'],
         ];
     }
 
@@ -75,11 +73,13 @@ class UpdateVacationBalanceRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'adjustment_days.required' => 'Indica los días de ajuste (usa 0 si no hay ajuste).',
+            'adjustment_days.required' => 'Indica los días de ajuste (usa 0 para dejar solo los días de ley).',
             'adjustment_days.numeric' => 'El ajuste de días debe ser un valor numérico.',
             'adjustment_days.min' => 'El descuento por ajuste no puede ser menor a -30 días.',
             'adjustment_days.max' => 'El ajuste positivo no debe exceder 60 días.',
-            'notes.max' => 'Las observaciones no deben exceder 255 caracteres.',
+            'notes.required' => 'Es obligatorio registrar el motivo del ajuste para la bitácora de auditoría.',
+            'notes.min' => 'Describe el motivo del ajuste con al menos 5 caracteres.',
+            'notes.max' => 'El motivo no debe exceder 255 caracteres.',
         ];
     }
 }

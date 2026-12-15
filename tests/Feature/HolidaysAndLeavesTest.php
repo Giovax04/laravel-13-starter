@@ -215,10 +215,17 @@ class HolidaysAndLeavesTest extends TestCase
             'name' => 'Aniversario Corporativo',
         ]);
 
+        // Al sincronizar se generan los 3 periodos anuales devengados (Año 1 = 12, Año 2 = 14, Año 3 = 16)
+        $periodos = VacationBalance::syncPeriodsForEmployee($empleada);
+        $this->assertCount(3, $periodos);
+        $balance = $periodos->firstWhere('service_year', 3);
+        $this->assertInstanceOf(VacationBalance::class, $balance);
+
         $this->actingAs($empleadoUser)
             ->post(route('leaves.store'), [
                 '_modal' => 'create-leave',
                 'employee_id' => $empleada->id,
+                'vacation_balance_id' => $balance->id,
                 'type' => LeaveType::Vacaciones->value,
                 'start_date' => '2027-07-12',
                 'end_date' => '2027-07-19',
@@ -226,7 +233,7 @@ class HolidaysAndLeavesTest extends TestCase
             ])
             ->assertRedirect(route('leaves.index'));
 
-        $balance = VacationBalance::query()->where('employee_id', $empleada->id)->firstOrFail();
+        $balance->refresh();
         $this->assertSame(3, $balance->service_year);
         $this->assertSame(16.0, (float) $balance->entitled_days);
         $this->assertSame(6.0, (float) $balance->pending_days);
@@ -251,12 +258,13 @@ class HolidaysAndLeavesTest extends TestCase
             ])
             ->assertSessionHasErrors('start_date');
 
-        // No permite pedir más días de los 10 disponibles restantes (ej. 12 días hábiles del 2 al 14 de agosto 2027 = 12 días)
+        // No permite pedir más días de los 10 disponibles restantes en el Periodo Año 3 (ej. 12 días hábiles del 2 al 14 de agosto 2027)
         $this->actingAs($empleadoUser)
             ->from(route('leaves.index'))
             ->post(route('leaves.store'), [
                 '_modal' => 'create-leave',
                 'employee_id' => $empleada->id,
+                'vacation_balance_id' => $balance->id,
                 'type' => LeaveType::Vacaciones->value,
                 'start_date' => '2027-08-02',
                 'end_date' => '2027-08-14',
@@ -278,11 +286,12 @@ class HolidaysAndLeavesTest extends TestCase
         $this->assertSame(6.0, (float) $balance->taken_days);
         $this->assertSame(10.0, $balance->availableDays());
 
-        // 2. Segunda solicitud de 3 días (Lun 2 al Mié 4 Ago 2027) que es RECHAZADA => libera los 3 días reservados
+        // 2. Segunda solicitud de 3 días (Lun 2 al Mié 4 Ago 2027) sobre Año 3 que es RECHAZADA => libera los 3 días reservados
         $this->actingAs($empleadoUser)
             ->post(route('leaves.store'), [
                 '_modal' => 'create-leave',
                 'employee_id' => $empleada->id,
+                'vacation_balance_id' => $balance->id,
                 'type' => LeaveType::Vacaciones->value,
                 'start_date' => '2027-08-02',
                 'end_date' => '2027-08-04',
@@ -305,11 +314,12 @@ class HolidaysAndLeavesTest extends TestCase
         $this->assertSame(6.0, (float) $balance->taken_days);
         $this->assertSame(10.0, $balance->availableDays());
 
-        // 3. Tercera solicitud de 2 días (Lun 9 al Mar 10 Ago 2027) CANCELADA por la propia empleada => sincroniza aprobación y libera saldo
+        // 3. Tercera solicitud de 2 días (Lun 9 al Mar 10 Ago 2027) sobre Año 3 CANCELADA por la propia empleada => sincroniza aprobación y libera saldo
         $this->actingAs($empleadoUser)
             ->post(route('leaves.store'), [
                 '_modal' => 'create-leave',
                 'employee_id' => $empleada->id,
+                'vacation_balance_id' => $balance->id,
                 'type' => LeaveType::Vacaciones->value,
                 'start_date' => '2027-08-09',
                 'end_date' => '2027-08-10',
@@ -408,6 +418,7 @@ class HolidaysAndLeavesTest extends TestCase
             ->put(route('leaves.balances.update', $balance), [
                 '_modal' => 'edit-balance',
                 'adjustment_days' => -10,
+                'notes' => 'Intento de reducción por debajo de tomados',
             ])
             ->assertSessionHasErrors('adjustment_days');
 

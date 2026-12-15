@@ -73,7 +73,7 @@
 
             <!-- Suite Capital Humano e Intranet (module:hr) -->
             @module('hr')
-                @canany(['leaves.view', 'approvals.view', 'holidays.view'])
+                @canany(['leaves.view', 'approvals.view', 'schedules.view', 'holidays.view'])
                     <div class="space-y-1.5">
                         <p
                             :class="{ 'lg:hidden': sidebarCollapsed }"
@@ -89,7 +89,7 @@
 
                         <x-sidebar-group
                             :label="__('Intranet y RH')"
-                            :active="request()->routeIs('leaves.*', 'approvals.*', 'holidays.*')"
+                            :active="request()->routeIs('leaves.*', 'approvals.*', 'schedules.*', 'holidays.*')"
                         >
                             <x-slot name="icon">
                                 <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
@@ -124,6 +124,21 @@
                                         </svg>
                                     </x-slot>
                                     {{ __('Aprobaciones') }}
+                                </x-sidebar-link>
+                            @endcan
+
+                            @can('schedules.view')
+                                <x-sidebar-link
+                                    :href="route('schedules.index')"
+                                    :active="request()->routeIs('schedules.*')"
+                                    :sublevel="true"
+                                >
+                                    <x-slot name="icon">
+                                        <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                                        </svg>
+                                    </x-slot>
+                                    {{ __('Jornadas y Descansos') }}
                                 </x-sidebar-link>
                             @endcan
 

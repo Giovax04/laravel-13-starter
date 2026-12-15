@@ -25,6 +25,7 @@ class UpdateEmployeeRequest extends FormRequest
     {
         $this->merge([
             'department_id' => $this->filled('department_id') ? (int) $this->input('department_id') : null,
+            'work_schedule_id' => $this->filled('work_schedule_id') ? (int) $this->input('work_schedule_id') : null,
             'manager_id' => $this->filled('manager_id') ? (int) $this->input('manager_id') : null,
             'user_id' => $this->filled('user_id') ? (int) $this->input('user_id') : null,
             'code' => Str::upper(trim((string) $this->input('code'))),
@@ -89,6 +90,13 @@ class UpdateEmployeeRequest extends FormRequest
                     static fn ($query) => $query
                         ->where('company_id', $companyId)
                         ->where(static fn ($sub) => $sub->whereNull('branch_id')->orWhere('branch_id', $branchId))
+                ),
+            ],
+            'work_schedule_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('work_schedules', 'id')->where(
+                    static fn ($query) => $query->where('company_id', $companyId)
                 ),
             ],
             'manager_id' => [
@@ -179,6 +187,7 @@ class UpdateEmployeeRequest extends FormRequest
         return [
             'branch_id.exists' => 'La sucursal seleccionada no pertenece a la empresa indicada.',
             'department_id.exists' => 'El departamento seleccionado no corresponde a la empresa o sucursal elegida.',
+            'work_schedule_id.exists' => 'El esquema de jornada y descanso seleccionado no pertenece a la empresa.',
             'manager_id.exists' => 'El jefe directo seleccionado debe pertenecer a la misma empresa.',
             'user_id.unique' => 'Ese usuario del sistema ya está vinculado a otro expediente.',
             'code.required' => 'La clave ERP / número de personal es obligatoria.',

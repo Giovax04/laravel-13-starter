@@ -167,6 +167,14 @@ class Company extends Model
     }
 
     /**
+     * @return HasMany<WorkSchedule, $this>
+     */
+    public function workSchedules(): HasMany
+    {
+        return $this->hasMany(WorkSchedule::class);
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function createdBy(): BelongsTo

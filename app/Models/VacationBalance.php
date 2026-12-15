@@ -2,14 +2,17 @@
 
 namespace App\Models;
 
+use App\Enums\VacationMovementType;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Database\Factories\VacationBalanceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 #[Fillable([
     'company_id',
@@ -70,11 +73,31 @@ class VacationBalance extends Model
     }
 
     /**
+     * @return HasMany<VacationBalanceMovement, $this>
+     */
+    public function movements(): HasMany
+    {
+        return $this->hasMany(VacationBalanceMovement::class)->orderByDesc('id');
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function updatedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    /**
+     * Etiqueta legible del periodo (ej. "Año 2 (2025–2026)").
+     */
+    public function periodLabel(): string
+    {
+        $yearsSpan = $this->period_start->year === $this->period_end->year
+            ? (string) $this->period_start->year
+            : $this->period_start->year.'–'.$this->period_end->year;
+
+        return sprintf('Año %d (%s)', $this->service_year, $yearsSpan);
     }
 
     /**
@@ -94,6 +117,30 @@ class VacationBalance extends Model
     }
 
     /**
+     * Registra un movimiento inmutable en el Kardex de este periodo de vacaciones.
+     */
+    public function recordMovement(
+        VacationMovementType $type,
+        float $daysDelta,
+        string $description,
+        ?int $actorId = null,
+        ?int $leaveRequestId = null,
+    ): VacationBalanceMovement {
+        return VacationBalanceMovement::create([
+            'company_id' => $this->company_id,
+            'vacation_balance_id' => $this->id,
+            'employee_id' => $this->employee_id,
+            'leave_request_id' => $leaveRequestId,
+            'movement_type' => $type,
+            'days_delta' => round($daysDelta, 2),
+            'available_after' => $this->availableDays(),
+            'description' => mb_substr(trim($description), 0, 255),
+            'created_by' => $actorId,
+            'created_at' => now(),
+        ]);
+    }
+
+    /**
      * Tabla oficial de días de vacaciones por año de servicio en México (Art. 76 LFT — Vacaciones Dignas).
      */
     public static function entitledDaysForYear(int $serviceYear): int
@@ -108,7 +155,7 @@ class VacationBalance extends Model
     }
 
     /**
-     * Determina el ciclo de aniversario activo de un empleado conforme a su fecha de antigüedad o ingreso.
+     * Determina el ciclo de aniversario más reciente de un empleado conforme a su fecha de antigüedad o ingreso.
      *
      * @return array{service_year: int, period_start: CarbonImmutable, period_end: CarbonImmutable, entitled_days: int}
      */
@@ -123,16 +170,9 @@ class VacationBalance extends Model
         }
 
         $completedYears = max(0, (int) $baseDate->diffInYears($reference));
-
-        if ($completedYears === 0) {
-            $serviceYear = 1;
-            $periodStart = $baseDate;
-            $periodEnd = $baseDate->addYear()->subDay();
-        } else {
-            $serviceYear = $completedYears;
-            $periodStart = $baseDate->addYears($completedYears);
-            $periodEnd = $baseDate->addYears($completedYears + 1)->subDay();
-        }
+        $serviceYear = max(1, $completedYears);
+        $periodStart = $baseDate->addYears($serviceYear - 1);
+        $periodEnd = $baseDate->addYears($serviceYear)->subDay();
 
         return [
             'service_year' => $serviceYear,
@@ -143,32 +183,157 @@ class VacationBalance extends Model
     }
 
     /**
-     * Obtiene o inicializa de forma idempotente el saldo de vacaciones del ciclo actual del empleado.
+     * Sincroniza todos los periodos anuales devengados desde la fecha de antigüedad/ingreso del colaborador,
+     * registrando movimientos en Kardex y limpiando periodos sobrantes intactos si la antigüedad fue corregida.
+     *
+     * @return Collection<int, self>
+     */
+    public static function syncPeriodsForEmployee(Employee $employee, ?int $actorId = null, ?CarbonInterface $asOf = null): Collection
+    {
+        return DB::transaction(static function () use ($employee, $actorId, $asOf): Collection {
+            $reference = CarbonImmutable::instance($asOf ?? today())->startOfDay();
+            $baseSource = $employee->seniority_date ?? $employee->hire_date ?? $employee->created_at ?? $reference;
+            $baseDate = CarbonImmutable::instance($baseSource)->startOfDay();
+
+            if ($baseDate->greaterThan($reference)) {
+                $baseDate = $reference;
+            }
+
+            $maxYear = max(1, (int) $baseDate->diffInYears($reference));
+
+            for ($year = 1; $year <= $maxYear; $year++) {
+                $pStart = $baseDate->addYears($year - 1);
+                $pEnd = $baseDate->addYears($year)->subDay();
+                $entitled = static::entitledDaysForYear($year);
+
+                $balance = static::query()
+                    ->where('employee_id', $employee->id)
+                    ->where('service_year', $year)
+                    ->first();
+
+                if (! $balance instanceof self) {
+                    $balance = static::create([
+                        'company_id' => $employee->company_id,
+                        'employee_id' => $employee->id,
+                        'service_year' => $year,
+                        'period_start' => $pStart->format('Y-m-d'),
+                        'period_end' => $pEnd->format('Y-m-d'),
+                        'entitled_days' => $entitled,
+                        'adjustment_days' => 0,
+                        'taken_days' => 0,
+                        'pending_days' => 0,
+                        'updated_by' => $actorId,
+                    ]);
+
+                    $balance->recordMovement(
+                        VacationMovementType::Inicializacion,
+                        (float) $entitled,
+                        sprintf(
+                            'Apertura Periodo Año %d (%s al %s): %d días por ley (LFT).',
+                            $year,
+                            $pStart->format('d/m/Y'),
+                            $pEnd->format('d/m/Y'),
+                            $entitled
+                        ),
+                        $actorId,
+                    );
+
+                    continue;
+                }
+
+                // Asegurar movimiento base si el periodo existía de una migración previa sin kardex
+                if (! $balance->movements()->exists()) {
+                    $balance->recordMovement(
+                        VacationMovementType::Inicializacion,
+                        (float) $balance->entitled_days,
+                        sprintf(
+                            'Apertura Periodo Año %d (%s al %s).',
+                            $year,
+                            $balance->period_start->format('d/m/Y'),
+                            $balance->period_end->format('d/m/Y')
+                        ),
+                        $actorId,
+                    );
+                }
+
+                $datesChanged = $balance->period_start->format('Y-m-d') !== $pStart->format('Y-m-d')
+                    || $balance->period_end->format('Y-m-d') !== $pEnd->format('Y-m-d');
+                $entitledChanged = (float) $balance->entitled_days !== (float) $entitled;
+
+                if ($datesChanged || $entitledChanged) {
+                    $previousAvailable = $balance->availableDays();
+
+                    $balance->update([
+                        'company_id' => $employee->company_id,
+                        'period_start' => $pStart->format('Y-m-d'),
+                        'period_end' => $pEnd->format('Y-m-d'),
+                        'entitled_days' => $entitled,
+                        'updated_by' => $actorId,
+                    ]);
+                    $balance->refresh();
+
+                    $delta = round($balance->availableDays() - $previousAvailable, 2);
+
+                    $balance->recordMovement(
+                        VacationMovementType::RecalculoAntiguedad,
+                        $delta,
+                        sprintf(
+                            'Recálculo de vigencia por cambio en antigüedad (%s al %s).',
+                            $pStart->format('d/m/Y'),
+                            $pEnd->format('d/m/Y')
+                        ),
+                        $actorId,
+                    );
+                }
+            }
+
+            // Limpiar periodos sobrantes únicamente si no tienen ajustes ni días consumidos/comprometidos
+            $surplusBalances = static::query()
+                ->where('employee_id', $employee->id)
+                ->where('service_year', '>', $maxYear)
+                ->get();
+
+            foreach ($surplusBalances as $surplus) {
+                $hasUserActivity = (float) $surplus->adjustment_days != 0.0
+                    || (float) $surplus->taken_days != 0.0
+                    || (float) $surplus->pending_days != 0.0
+                    || $surplus->leaveRequests()->exists()
+                    || $surplus->movements()
+                        ->whereNotIn('movement_type', [
+                            VacationMovementType::Inicializacion->value,
+                            VacationMovementType::RecalculoAntiguedad->value,
+                        ])
+                        ->exists();
+
+                if (! $hasUserActivity) {
+                    $surplus->movements()->delete();
+                    $surplus->delete();
+                }
+            }
+
+            return static::query()
+                ->where('employee_id', $employee->id)
+                ->orderBy('service_year')
+                ->get();
+        });
+    }
+
+    /**
+     * Obtiene el periodo más antiguo con saldo disponible (FIFO) o el periodo del año más reciente.
      */
     public static function ensureCurrentForEmployee(Employee $employee, ?int $actorId = null): self
     {
-        $cycle = static::resolveCycleForEmployee($employee);
+        $periods = static::syncPeriodsForEmployee($employee, $actorId);
 
-        $balance = static::query()
-            ->where('employee_id', $employee->id)
-            ->where('service_year', $cycle['service_year'])
-            ->first();
+        $oldestWithBalance = $periods->first(static fn (self $b): bool => $b->availableDays() > 0);
 
-        if ($balance instanceof self) {
-            return $balance;
+        if ($oldestWithBalance instanceof self) {
+            return $oldestWithBalance;
         }
 
-        return static::create([
-            'company_id' => $employee->company_id,
-            'employee_id' => $employee->id,
-            'service_year' => $cycle['service_year'],
-            'period_start' => $cycle['period_start']->format('Y-m-d'),
-            'period_end' => $cycle['period_end']->format('Y-m-d'),
-            'entitled_days' => $cycle['entitled_days'],
-            'adjustment_days' => 0,
-            'taken_days' => 0,
-            'pending_days' => 0,
-            'updated_by' => $actorId,
-        ]);
+        /** @var self $latest */
+        $latest = $periods->last();
+
+        return $latest;
     }
 }

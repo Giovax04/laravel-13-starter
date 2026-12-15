@@ -11,6 +11,7 @@ use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\WorkScheduleController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -139,6 +140,20 @@ Route::middleware('auth')->group(function () {
                 ->name('approvals.cancel');
         });
 
+        // Jornadas y Días de Descanso
+        Route::middleware('permission:schedules.view')->group(function () {
+            Route::get('/schedules', [WorkScheduleController::class, 'index'])->name('schedules.index');
+            Route::post('/schedules', [WorkScheduleController::class, 'store'])
+                ->middleware('permission:schedules.create')
+                ->name('schedules.store');
+            Route::put('/schedules/{schedule}', [WorkScheduleController::class, 'update'])
+                ->middleware('permission:schedules.edit')
+                ->name('schedules.update');
+            Route::delete('/schedules/{schedule}', [WorkScheduleController::class, 'destroy'])
+                ->middleware('permission:schedules.delete')
+                ->name('schedules.destroy');
+        });
+
         // Días Festivos
         Route::middleware('permission:holidays.view')->group(function () {
             Route::get('/holidays', [HolidayController::class, 'index'])->name('holidays.index');
@@ -160,10 +175,10 @@ Route::middleware('auth')->group(function () {
         Route::middleware('permission:leaves.view')->group(function () {
             Route::get('/leaves', [LeaveRequestController::class, 'index'])->name('leaves.index');
             Route::post('/leaves/balances/sync', [LeaveRequestController::class, 'syncBalances'])
-                ->middleware('permission:leaves.edit')
+                ->middleware('permission:leaves.adjust_balance')
                 ->name('leaves.balances.sync');
             Route::put('/leaves/balances/{balance}', [LeaveRequestController::class, 'updateBalance'])
-                ->middleware('permission:leaves.edit')
+                ->middleware('permission:leaves.adjust_balance')
                 ->name('leaves.balances.update');
             Route::post('/leaves', [LeaveRequestController::class, 'store'])
                 ->middleware('permission:leaves.create')
