@@ -291,7 +291,7 @@
                                             :title="$hasFilters ? __('Sin resultados para tu búsqueda') : __('No hay comunicados publicados')"
                                             :description="$hasFilters
                                                 ? __('No encontramos comunicados con los filtros seleccionados.')
-                                                : __('Los avisos vigentes para la empresa o tu sucursal aparecerán aquí y en el Dashboard.')"
+                                                : __('Los avisos vigentes para la empresa o tu sucursal aparecerán en este tablero.')"
                                         >
                                             @if ($hasFilters)
                                                 <x-slot name="action">
