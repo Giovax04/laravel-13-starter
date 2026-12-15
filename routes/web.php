@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\ApprovalRequestController;
 use App\Http\Controllers\BranchContextController;
 use App\Http\Controllers\BranchController;
@@ -13,6 +14,8 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WorkScheduleController;
+use App\Models\Announcement;
+use App\Models\Company;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -20,7 +23,16 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', function () {
-    return view('dashboard');
+    $dashboardAnnouncements = collect();
+    $activeCompany = Company::current();
+
+    if ($activeCompany instanceof Company && $activeCompany->isModuleEnabled('hr')) {
+        $dashboardAnnouncements = Announcement::visibleQueryForContext($activeCompany)
+            ->limit(5)
+            ->get();
+    }
+
+    return view('dashboard', compact('dashboardAnnouncements'));
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware('auth')->group(function () {
@@ -202,6 +214,20 @@ Route::middleware('auth')->group(function () {
                 ->name('leaves.pdf');
             Route::put('/leaves/{leave}/cancel', [LeaveRequestController::class, 'cancel'])
                 ->name('leaves.cancel');
+        });
+
+        // Comunicados Internos
+        Route::middleware('permission:announcements.view')->group(function () {
+            Route::get('/announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
+            Route::post('/announcements', [AnnouncementController::class, 'store'])
+                ->middleware('permission:announcements.create')
+                ->name('announcements.store');
+            Route::put('/announcements/{announcement}', [AnnouncementController::class, 'update'])
+                ->middleware('permission:announcements.edit')
+                ->name('announcements.update');
+            Route::delete('/announcements/{announcement}', [AnnouncementController::class, 'destroy'])
+                ->middleware('permission:announcements.delete')
+                ->name('announcements.destroy');
         });
     });
 });
