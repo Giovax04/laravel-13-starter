@@ -59,10 +59,16 @@
                 decider_name: '',
                 created_at: '',
                 decided_at: '',
-                decision_notes: ''
+                decision_notes: '',
+                breakdown: [],
+                days_count: null,
+                pdf_url: ''
             },
             openDetail(item) {
-                this.detailApproval = { ...item };
+                this.detailApproval = {
+                    ...item,
+                    breakdown: Array.isArray(item.breakdown) ? item.breakdown : []
+                };
                 $dispatch('open-modal', 'detail-approval');
             },
             decideForm: {
@@ -72,7 +78,9 @@
                 summary: @js(old('_modal') === 'decide-approval' ? (string) old('approval_summary', '') : ''),
                 requester_name: @js(old('_modal') === 'decide-approval' ? (string) old('approval_requester', '') : ''),
                 decision: @js(old('_modal') === 'decide-approval' ? (string) old('decision', 'approve') : 'approve'),
-                decision_notes: @js(old('_modal') === 'decide-approval' ? (string) old('decision_notes', '') : '')
+                decision_notes: @js(old('_modal') === 'decide-approval' ? (string) old('decision_notes', '') : ''),
+                breakdown: [],
+                days_count: null
             },
             openDecide(item) {
                 this.decideForm = {
@@ -82,7 +90,9 @@
                     summary: item.summary ?? '',
                     requester_name: item.requester_name,
                     decision: 'approve',
-                    decision_notes: ''
+                    decision_notes: '',
+                    breakdown: Array.isArray(item.breakdown) ? item.breakdown : [],
+                    days_count: item.days_count ?? null
                 };
                 $dispatch('open-modal', 'decide-approval');
             },
@@ -222,6 +232,11 @@
                                     $deciderLabel = $approval->decider
                                         ? $approval->decider->name
                                         : '—';
+                                    $rowBreakdown = $approval->dayBreakdown();
+                                    $rowDaysCount = is_array($approval->metadata) ? ($approval->metadata['days_count'] ?? null) : null;
+                                    $rowPdfUrl = ($approval->approvable_type === 'App\\Models\\LeaveRequest' && $approval->approvable_id)
+                                        ? route('leaves.pdf', $approval->approvable_id)
+                                        : '';
                                 @endphp
                                 <tr class="hover:bg-gray-50/60 dark:hover:bg-gray-800/50 transition-colors">
                                     <td class="px-6 py-4 whitespace-nowrap">
@@ -302,6 +317,9 @@
                                                     'created_at' => $approval->created_at?->format('d/m/Y H:i') ?? '',
                                                     'decided_at' => $approval->decided_at?->format('d/m/Y H:i') ?? '',
                                                     'decision_notes' => $approval->decision_notes ?? '',
+                                                    'breakdown' => $rowBreakdown,
+                                                    'days_count' => $rowDaysCount,
+                                                    'pdf_url' => $rowPdfUrl,
                                                 ]"
                                             >
                                                 <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
@@ -322,6 +340,8 @@
                                                         'title' => $approval->title,
                                                         'summary' => $approval->summary ?? '',
                                                         'requester_name' => $requesterLabel,
+                                                        'breakdown' => $rowBreakdown,
+                                                        'days_count' => $rowDaysCount,
                                                     ]"
                                                 >
                                                     <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
@@ -561,12 +581,50 @@
                     <p class="mt-1 text-sm text-gray-700 dark:text-gray-300 whitespace-pre-line bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-3" x-text="detailApproval.summary"></p>
                 </div>
 
+                <!-- Desglose visual día por día en detalle de aprobación -->
+                <div
+                    x-show="detailApproval.breakdown && detailApproval.breakdown.length > 0"
+                    x-cloak
+                    class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-800/50 p-3.5 space-y-2"
+                >
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-semibold text-gray-700 dark:text-gray-200">{{ __('Desglose de días del rango solicitado') }}</span>
+                        <span x-show="detailApproval.days_count !== null" class="font-bold text-indigo-600 dark:text-indigo-400" x-text="'Hábiles: ' + detailApproval.days_count"></span>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
+                        <template x-for="d in detailApproval.breakdown" :key="'det-' + d.date">
+                            <span
+                                :class="{
+                                    'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200': d.state === 'work',
+                                    'bg-gray-200/80 text-gray-600 dark:bg-gray-700 dark:text-gray-300': d.state === 'rest',
+                                    'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300': d.state === 'holiday'
+                                }"
+                                class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium"
+                            >
+                                <span class="font-semibold" x-text="d.label"></span>
+                                <span>·</span>
+                                <span x-text="d.note"></span>
+                            </span>
+                        </template>
+                    </div>
+                </div>
+
                 <div x-show="detailApproval.decision_notes !== ''">
                     <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ __('Comentarios de resolución') }}</h3>
                     <p class="mt-1 text-sm text-gray-700 dark:text-gray-300 whitespace-pre-line bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-3" x-text="detailApproval.decision_notes"></p>
                 </div>
 
-                <div class="pt-2 flex justify-end">
+                <div class="pt-2 flex items-center justify-between gap-3">
+                    <div>
+                        <a
+                            x-show="detailApproval.pdf_url !== ''"
+                            :href="detailApproval.pdf_url"
+                            target="_blank"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 rounded-md font-semibold text-xs uppercase tracking-wider hover:bg-indigo-100 dark:hover:bg-indigo-500/25 transition"
+                        >
+                            {{ __('Ver formato PDF') }}
+                        </a>
+                    </div>
                     <x-secondary-button x-on:click="$dispatch('close')">
                         {{ __('Cerrar') }}
                     </x-secondary-button>
@@ -601,6 +659,34 @@
                     </p>
 
                     <div x-show="decideForm.summary !== ''" class="mt-3 text-xs text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-800 rounded-lg p-3 whitespace-pre-line" x-text="decideForm.summary"></div>
+
+                    <!-- Desglose visual día por día al aprobar o rechazar -->
+                    <div
+                        x-show="decideForm.breakdown && decideForm.breakdown.length > 0"
+                        x-cloak
+                        class="mt-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-800/50 p-3.5 space-y-2"
+                    >
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-semibold text-gray-700 dark:text-gray-200">{{ __('Desglose de días a autorizar') }}</span>
+                            <span x-show="decideForm.days_count !== null" class="font-bold text-indigo-600 dark:text-indigo-400" x-text="'Total hábil: ' + decideForm.days_count"></span>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
+                            <template x-for="d in decideForm.breakdown" :key="'dec-' + d.date">
+                                <span
+                                    :class="{
+                                        'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200': d.state === 'work',
+                                        'bg-gray-200/80 text-gray-600 dark:bg-gray-700 dark:text-gray-300': d.state === 'rest',
+                                        'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300': d.state === 'holiday'
+                                    }"
+                                    class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium"
+                                >
+                                    <span class="font-semibold" x-text="d.label"></span>
+                                    <span>·</span>
+                                    <span x-text="d.note"></span>
+                                </span>
+                            </template>
+                        </div>
+                    </div>
 
                     <div class="mt-5 space-y-4">
                         <div>

@@ -161,6 +161,88 @@ class LeaveRequest extends Model implements Approvable
     }
 
     /**
+     * Genera el desglose día por día de un rango (hasta 45 días naturales) indicando si cada fecha es hábil, descanso o festivo.
+     *
+     * @param  list<int>  $restDays
+     * @return list<array{date: string, label: string, state: string, note: string}>
+     */
+    public static function buildBreakdownItems(
+        int $companyId,
+        ?int $branchId,
+        CarbonInterface $startDate,
+        CarbonInterface $endDate,
+        array $restDays = [0],
+    ): array {
+        $start = CarbonImmutable::instance($startDate)->startOfDay();
+        $end = CarbonImmutable::instance($endDate)->startOfDay();
+
+        if ($end->lessThan($start) || $start->diffInDays($end) > 45) {
+            return [];
+        }
+
+        $normalizedRest = $restDays !== [] ? array_map('intval', $restDays) : [0];
+        $shortNames = [
+            0 => 'Dom',
+            1 => 'Lun',
+            2 => 'Mar',
+            3 => 'Mié',
+            4 => 'Jue',
+            5 => 'Vie',
+            6 => 'Sáb',
+        ];
+
+        $holidaysByDate = Holiday::query()
+            ->where('company_id', $companyId)
+            ->whereBetween('holiday_date', [$start->format('Y-m-d'), $end->format('Y-m-d')])
+            ->where(static function ($query) use ($branchId): void {
+                $query->whereNull('branch_id');
+
+                if ($branchId !== null) {
+                    $query->orWhere('branch_id', $branchId);
+                }
+            })
+            ->get(['holiday_date', 'name'])
+            ->keyBy(static fn (Holiday $holiday): string => $holiday->holiday_date->format('Y-m-d'));
+
+        $items = [];
+        $cursor = $start;
+
+        while ($cursor->lessThanOrEqualTo($end)) {
+            $iso = $cursor->format('Y-m-d');
+            $label = $shortNames[$cursor->dayOfWeek].' '.$cursor->format('d/m');
+            /** @var Holiday|null $matchedHoliday */
+            $matchedHoliday = $holidaysByDate->get($iso);
+
+            if ($matchedHoliday instanceof Holiday) {
+                $items[] = [
+                    'date' => $iso,
+                    'label' => $label,
+                    'state' => 'holiday',
+                    'note' => $matchedHoliday->name,
+                ];
+            } elseif (in_array($cursor->dayOfWeek, $normalizedRest, true)) {
+                $items[] = [
+                    'date' => $iso,
+                    'label' => $label,
+                    'state' => 'rest',
+                    'note' => 'Descanso',
+                ];
+            } else {
+                $items[] = [
+                    'date' => $iso,
+                    'label' => $label,
+                    'state' => 'work',
+                    'note' => 'Hábil',
+                ];
+            }
+
+            $cursor = $cursor->addDay();
+        }
+
+        return $items;
+    }
+
+    /**
      * Verifica si el empleado ya tiene una solicitud pendiente o aprobada que se traslape con el rango solicitado.
      */
     public static function hasOverlap(

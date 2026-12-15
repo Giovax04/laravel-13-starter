@@ -384,6 +384,19 @@
 
                                         <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                             <div class="inline-flex items-center justify-end gap-1">
+                                                <!-- Ver / Descargar Formato PDF -->
+                                                <a
+                                                    href="{{ route('leaves.pdf', $leave) }}"
+                                                    target="_blank"
+                                                    title="{{ __('Descargar o imprimir formato PDF') }}"
+                                                    aria-label="{{ __('Descargar o imprimir formato PDF') }}"
+                                                    class="inline-flex items-center justify-center p-2 rounded-lg text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-gray-400 dark:hover:text-indigo-400 dark:hover:bg-indigo-500/10 transition-colors"
+                                                >
+                                                    <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m.75 12 3 3m0 0 3-3m-3 3v-6m-1.5-9H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+                                                    </svg>
+                                                </a>
+
                                                 @if ($leave->approvalRequest)
                                                     @can('approvals.view')
                                                         <a
@@ -673,40 +686,46 @@
                         </span>
                     </div>
 
-                    <!-- Cuadrícula Lun a Dom -->
-                    <div class="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                        <div>{{ __('Lun') }}</div>
-                        <div>{{ __('Mar') }}</div>
-                        <div>{{ __('Mié') }}</div>
-                        <div>{{ __('Jue') }}</div>
-                        <div>{{ __('Vie') }}</div>
-                        <div>{{ __('Sáb') }}</div>
-                        <div>{{ __('Dom') }}</div>
+                    <!-- Cuadrícula Lun a Dom (responsiva sin desborde en móvil) -->
+                    <div class="grid grid-cols-7 gap-1 sm:gap-1.5 text-center text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                        <div class="truncate">{{ __('Lun') }}</div>
+                        <div class="truncate">{{ __('Mar') }}</div>
+                        <div class="truncate">{{ __('Mié') }}</div>
+                        <div class="truncate">{{ __('Jue') }}</div>
+                        <div class="truncate">{{ __('Vie') }}</div>
+                        <div class="truncate">{{ __('Sáb') }}</div>
+                        <div class="truncate">{{ __('Dom') }}</div>
                     </div>
 
-                    <div class="grid grid-cols-7 gap-1.5">
+                    <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
                         @foreach ($calendarData['days'] as $cell)
-                            <div class="min-h-[5.5rem] rounded-lg border p-2 flex flex-col justify-between transition {{ $cell['in_month'] ? 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800' : 'bg-gray-50/60 dark:bg-gray-950/50 border-gray-100 dark:border-gray-900 opacity-50' }} {{ $cell['is_today'] ? 'ring-2 ring-indigo-500' : '' }}">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-bold {{ $cell['is_today'] ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-700 dark:text-gray-300' }}">
+                            <div class="min-w-0 overflow-hidden min-h-[4.75rem] sm:min-h-[5.5rem] rounded-lg border p-1 sm:p-2 flex flex-col justify-between transition {{ $cell['in_month'] ? 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800' : 'bg-gray-50/60 dark:bg-gray-950/50 border-gray-100 dark:border-gray-900 opacity-50' }} {{ $cell['is_today'] ? 'ring-2 ring-indigo-500' : '' }}">
+                                <div class="flex items-center justify-between gap-0.5 min-w-0">
+                                    <span class="text-[11px] sm:text-xs font-bold leading-none {{ $cell['is_today'] ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-700 dark:text-gray-300' }}">
                                         {{ $cell['day_number'] }}
                                     </span>
                                     @if ($cell['is_rest'])
-                                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400 font-medium">
+                                        <span class="hidden sm:inline-block text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400 font-medium truncate">
                                             {{ __('Descanso') }}
                                         </span>
                                     @endif
                                 </div>
 
-                                <div class="mt-1 space-y-1">
+                                <div class="mt-1 space-y-0.5 sm:space-y-1 min-w-0">
+                                    @if ($cell['is_rest'])
+                                        <div class="sm:hidden text-[9px] leading-tight px-1 py-0.5 rounded bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400 font-medium truncate">
+                                            {{ __('Desc.') }}
+                                        </div>
+                                    @endif
+
                                     @if ($cell['holiday_name'])
-                                        <div class="text-[10px] leading-tight px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 font-medium truncate" title="{{ $cell['holiday_name'] }}">
+                                        <div class="text-[9px] sm:text-[10px] leading-tight px-1 sm:px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 font-medium truncate" title="{{ $cell['holiday_name'] }}">
                                             {{ $cell['holiday_name'] }}
                                         </div>
                                     @endif
 
                                     @foreach ($cell['leaves'] as $lvItem)
-                                        <div class="text-[10px] leading-tight px-1.5 py-0.5 rounded font-medium truncate {{ $lvItem['is_pending'] ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300' }}">
+                                        <div class="text-[9px] sm:text-[10px] leading-tight px-1 sm:px-1.5 py-0.5 rounded font-medium truncate {{ $lvItem['is_pending'] ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300' }}">
                                             {{ $lvItem['label'] }}
                                         </div>
                                     @endforeach

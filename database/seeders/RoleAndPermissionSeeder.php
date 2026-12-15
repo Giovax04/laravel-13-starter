@@ -68,6 +68,12 @@ class RoleAndPermissionSeeder extends Seeder
         'employees.edit',
         'employees.delete',
 
+        // Series y Folios de Documentos
+        'series.view',
+        'series.create',
+        'series.edit',
+        'series.delete',
+
         // Bandeja y Motor de Aprobaciones (module:hr)
         'approvals.view',
         'approvals.create',

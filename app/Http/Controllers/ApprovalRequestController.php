@@ -50,7 +50,7 @@ class ApprovalRequestController extends Controller
         ];
 
         $approvals = (clone $baseQuery)
-            ->with(['branch', 'employee', 'requester', 'assignee', 'decider'])
+            ->with(['branch', 'employee.workSchedule', 'requester', 'assignee', 'decider'])
             ->when($statusFilter !== '', static function (Builder $query) use ($statusFilter): void {
                 $query->where('status', $statusFilter);
             })
@@ -170,7 +170,7 @@ class ApprovalRequestController extends Controller
                 'approvable_type' => null,
                 'approvable_id' => null,
                 'module_key' => 'hr',
-                'folio' => ApprovalRequest::nextFolioForCompany($company->id),
+                'folio' => ApprovalRequest::nextFolioForCompany($company->id, $branchId),
                 'title' => $validated['title'],
                 'summary' => $validated['summary'] ?? null,
                 'metadata' => null,

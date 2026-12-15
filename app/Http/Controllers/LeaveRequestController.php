@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ApprovalStatus;
+use App\Enums\DocumentType;
 use App\Enums\EmployeeStatus;
 use App\Enums\EmployeeType;
 use App\Enums\LeaveType;
@@ -18,11 +19,13 @@ use App\Models\User;
 use App\Models\VacationBalance;
 use App\Models\WorkSchedule;
 use App\Support\PrivilegeGuard;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -216,12 +219,20 @@ class LeaveRequestController extends Controller
             $startDate = CarbonImmutable::parse($validated['start_date'])->startOfDay();
             $endDate = CarbonImmutable::parse($validated['end_date'])->startOfDay();
 
+            $restDays = $employee->effectiveRestDays();
             $daysCount = LeaveRequest::calculateBusinessDays(
                 $company->id,
                 $employee->branch_id,
                 $startDate,
                 $endDate,
-                $employee->effectiveRestDays(),
+                $restDays,
+            );
+            $breakdown = LeaveRequest::buildBreakdownItems(
+                $company->id,
+                $employee->branch_id,
+                $startDate,
+                $endDate,
+                $restDays,
             );
 
             $balance = null;
@@ -300,6 +311,7 @@ class LeaveRequestController extends Controller
                 'branch_id' => $employee->branch_id,
                 'employee_id' => $employee->id,
                 'module_key' => 'hr',
+                'document_type' => DocumentType::Leaves,
                 'title' => mb_substr($title, 0, 160),
                 'summary' => implode("\n", $summaryLines),
                 'metadata' => [
@@ -308,6 +320,7 @@ class LeaveRequestController extends Controller
                     'end_date' => $endDate->format('Y-m-d'),
                     'days_count' => $daysCount,
                     'service_year' => $balance?->service_year,
+                    'breakdown' => $breakdown,
                 ],
                 'requested_by' => $actor->id,
                 'assigned_to' => $assignedTo,
@@ -454,6 +467,63 @@ class LeaveRequestController extends Controller
         return redirect()
             ->route('leaves.index', ['tab' => 'balances'])
             ->with('success', trans('leaves.balance_updated'));
+    }
+
+    public function downloadPdf(Request $request, LeaveRequest $leave): Response
+    {
+        $company = Company::current();
+        abort_if(! $company instanceof Company || (int) $leave->company_id !== $company->id, 404);
+
+        $actor = $request->user();
+        $leave->load([
+            'branch',
+            'employee.department',
+            'employee.workSchedule',
+            'employee.manager',
+            'vacationBalance',
+            'approvalRequest',
+            'requester',
+            'decider',
+        ]);
+
+        $isOwner = (int) $leave->requested_by === $actor->id
+            || ($leave->employee !== null && $leave->employee->user_id !== null && (int) $leave->employee->user_id === $actor->id);
+
+        $hasBranchScope = ! $actor->branches()->exists()
+            || $leave->branch_id === null
+            || $actor->canAccessBranch((int) $leave->branch_id);
+
+        $canViewPdf = $actor->hasRole(PrivilegeGuard::SUPERADMIN_ROLE)
+            || $isOwner
+            || ($actor->can('leaves.manage_all') && $hasBranchScope)
+            || ($actor->can('approvals.approve') && $hasBranchScope);
+
+        abort_unless($canViewPdf, 403);
+
+        $folio = $leave->approvalRequest?->folio ?? ('SOL-'.$leave->id);
+        $restDays = $leave->employee instanceof Employee ? $leave->employee->effectiveRestDays() : [0];
+        $restDaysLabel = $this->formatRestDays($restDays);
+        $breakdown = LeaveRequest::buildBreakdownItems(
+            $company->id,
+            $leave->branch_id,
+            $leave->start_date,
+            $leave->end_date,
+            $restDays,
+        );
+        $logoDataUri = $company->logoDataUri();
+
+        $safeFilename = preg_replace('/[^A-Za-z0-9_-]+/', '-', $folio) ?: 'solicitud';
+
+        return Pdf::loadView('leaves.pdf', compact(
+            'company',
+            'leave',
+            'folio',
+            'restDaysLabel',
+            'breakdown',
+            'logoDataUri',
+        ))
+            ->setPaper('letter')
+            ->stream('Solicitud-'.$safeFilename.'.pdf');
     }
 
     /**

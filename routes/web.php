@@ -5,6 +5,7 @@ use App\Http\Controllers\BranchContextController;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\DepartmentController;
+use App\Http\Controllers\DocumentSeriesController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\LeaveRequestController;
@@ -125,6 +126,20 @@ Route::middleware('auth')->group(function () {
             ->name('employees.destroy');
     });
 
+    // Módulo de Series y Folios Personalizables
+    Route::middleware('permission:series.view')->group(function () {
+        Route::get('/document-series', [DocumentSeriesController::class, 'index'])->name('series.index');
+        Route::post('/document-series', [DocumentSeriesController::class, 'store'])
+            ->middleware('permission:series.create')
+            ->name('series.store');
+        Route::put('/document-series/{series}', [DocumentSeriesController::class, 'update'])
+            ->middleware('permission:series.edit')
+            ->name('series.update');
+        Route::delete('/document-series/{series}', [DocumentSeriesController::class, 'destroy'])
+            ->middleware('permission:series.delete')
+            ->name('series.destroy');
+    });
+
     // Suite Capital Humano e Intranet (module:hr)
     Route::middleware('module:hr')->group(function () {
         // Bandeja y Motor de Aprobaciones
@@ -183,6 +198,8 @@ Route::middleware('auth')->group(function () {
             Route::post('/leaves', [LeaveRequestController::class, 'store'])
                 ->middleware('permission:leaves.create')
                 ->name('leaves.store');
+            Route::get('/leaves/{leave}/pdf', [LeaveRequestController::class, 'downloadPdf'])
+                ->name('leaves.pdf');
             Route::put('/leaves/{leave}/cancel', [LeaveRequestController::class, 'cancel'])
                 ->name('leaves.cancel');
         });

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 
 #[Fillable([
     'code',
@@ -175,6 +176,14 @@ class Company extends Model
     }
 
     /**
+     * @return HasMany<DocumentSeries, $this>
+     */
+    public function documentSeries(): HasMany
+    {
+        return $this->hasMany(DocumentSeries::class);
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function createdBy(): BelongsTo
@@ -193,6 +202,44 @@ class Company extends Model
     public static function flushCache(): void
     {
         Cache::forget(self::CACHE_KEY);
+    }
+
+    /**
+     * URL pública del logotipo de la empresa (vía symlink public/storage).
+     */
+    public function logoUrl(): ?string
+    {
+        if ($this->logo_path === null || trim($this->logo_path) === '') {
+            return null;
+        }
+
+        return Storage::disk('public')->url($this->logo_path);
+    }
+
+    /**
+     * Devuelve el logotipo codificado en Base64 Data URI para incrustación directa y segura en DomPDF.
+     */
+    public function logoDataUri(): ?string
+    {
+        if ($this->logo_path === null || trim($this->logo_path) === '') {
+            return null;
+        }
+
+        $disk = Storage::disk('public');
+
+        if (! $disk->exists($this->logo_path)) {
+            return null;
+        }
+
+        $contents = $disk->get($this->logo_path);
+        $extension = strtolower(pathinfo($this->logo_path, PATHINFO_EXTENSION));
+        $mime = match ($extension) {
+            'jpg', 'jpeg' => 'image/jpeg',
+            'webp' => 'image/webp',
+            default => 'image/png',
+        };
+
+        return 'data:'.$mime.';base64,'.base64_encode($contents);
     }
 
     /**
