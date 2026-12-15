@@ -300,7 +300,7 @@
                             </div>
 
                             <div class="flex-1 space-y-2">
-                                <x-input-label for="edit_company_logo" :value="__('Subir o reemplazar logotipo (PNG, JPG o WEBP, máx. 2 MB)')" />
+                                <x-input-label for="edit_company_logo" :value="__('Subir o reemplazar logotipo (PNG, JPG o WEBP, máx. 5 MB)')" />
                                 <input
                                     id="edit_company_logo"
                                     name="logo"

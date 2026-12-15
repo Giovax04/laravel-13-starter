@@ -59,6 +59,7 @@ class DocumentSeriesController extends Controller
         $documentTypes = DocumentType::cases();
         $separators = DocumentSeries::separators();
         $yearFormats = DocumentSeries::yearFormats();
+        $activeCompanyId = Company::current()?->id;
 
         return view('series.index', compact(
             'seriesList',
@@ -67,6 +68,7 @@ class DocumentSeriesController extends Controller
             'documentTypes',
             'separators',
             'yearFormats',
+            'activeCompanyId',
             'search',
             'companyId',
         ));
