@@ -38,7 +38,7 @@ class AnnouncementsCrudTest extends TestCase
     }
 
     #[Test]
-    public function usuario_sin_permisos_recibe_403_y_modulo_hr_controla_comunicados_y_widget_dashboard(): void
+    public function usuario_sin_permisos_recibe_403_y_modulo_hr_controla_acceso_a_comunicados(): void
     {
         $sinPermiso = User::factory()->create(['username' => 'opercom1', 'status' => UserStatus::Activo]);
         $this->actingAs($sinPermiso)->get(route('announcements.index'))->assertForbidden();
@@ -56,21 +56,22 @@ class AnnouncementsCrudTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->get(route('dashboard'))
+            ->get(route('announcements.index'))
             ->assertOk()
-            ->assertSee('Comunicados Internos')
             ->assertSee('Aviso Corporativo Visible');
 
-        // Desactivar hr oculta el bloque del Dashboard y bloquea /announcements con 404
+        // El Dashboard permanece limpio sin incrustar comunicados
+        $this->actingAs($admin)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('Aviso Corporativo Visible');
+
+        // Desactivar hr bloquea /announcements con 404 y lo oculta del menú
         $modules = $company->normalizedModules();
         $modules['hr'] = false;
         $company->update(['enabled_modules' => $modules]);
 
         $this->actingAs($admin)->get(route('announcements.index'))->assertNotFound();
-        $this->actingAs($admin)
-            ->get(route('dashboard'))
-            ->assertOk()
-            ->assertDontSee('Aviso Corporativo Visible');
     }
 
     #[Test]

@@ -88,7 +88,7 @@ Base compartida para cualquier giro (Intranet corporativa, PyME comercial o inte
 2. **`feature/vacaciones-y-permisos` (`1.3.0-beta.2`):** Días festivos/inhábiles (`holidays`) con precarga oficial LFT México, saldos de vacaciones por antigüedad (`vacation_balances`) y solicitudes de vacaciones/permisos (`leave_requests`) sincronizadas con el motor de aprobaciones.
 3. **`feature/jornadas-kardex-vacaciones` (`1.3.0-beta.3`):** Catálogo de jornadas y días de descanso (`work_schedules`) asignable al empleado, aislamiento estricto de autoservicio (`leaves.manage_all` y `leaves.adjust_balance`), periodos anuales con Kardex inmutable (`vacation_balance_movements`), desglose visual día por día y pestaña de **Calendario Mensual**.
 4. **`feature/folios-logo-y-pdf` (`1.3.0-beta.4`):** Motor central de series y folios personalizables (`document_series`) por empresa/sucursal, carga de logotipo en empresas (`logo_path` + `storage:link`) y generación de solicitudes en PDF (`barryvdh/laravel-dompdf`).
-5. **`feature/comunicados-internos` (`1.3.0-rc.1`):** Tablero y administración de comunicados internos (`announcements`) por empresa/sucursal con niveles de prioridad, vigencias y resumen en Dashboard.
+5. **`feature/comunicados-internos` (`1.3.0-rc.1` / `1.3.0-rc.2`):** Tablero y administración de comunicados internos (`announcements`) por empresa/sucursal con niveles de prioridad y vigencias.
 
 ### `v1.4.0` — Suite Comercial, Catálogo y POS (`module:commercial`)
 - Catálogo de artículos/servicios con impuestos desglosados y soporte `allow_negative_stock`, listas de precios, Kardex inmutable (`inventory_movements`), clientes/fiados, retornables satélite (`customer_returnables`) y punto de venta ágil.

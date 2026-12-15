@@ -14,8 +14,6 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WorkScheduleController;
-use App\Models\Announcement;
-use App\Models\Company;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -23,16 +21,7 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', function () {
-    $dashboardAnnouncements = collect();
-    $activeCompany = Company::current();
-
-    if ($activeCompany instanceof Company && $activeCompany->isModuleEnabled('hr')) {
-        $dashboardAnnouncements = Announcement::visibleQueryForContext($activeCompany)
-            ->limit(5)
-            ->get();
-    }
-
-    return view('dashboard', compact('dashboardAnnouncements'));
+    return view('dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware('auth')->group(function () {
